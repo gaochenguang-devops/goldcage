@@ -263,7 +263,7 @@ function Test-DesktopReady([int]$Port, [string]$Expected = '', [bool]$Strict = $
     } catch { return $false }
     $labels = docker inspect -f '{{.Config.Labels}}' $cid 2>$null
     if ($LASTEXITCODE -ne 0) { return $false }
-    if ($labels -like '*io.goldcage.desktop:native-v1*') {
+    if ($labels -like '*io.goldcage.desktop:native-v3*') {
         docker exec $cid /usr/local/bin/box-ready --session *> $null
         return ($LASTEXITCODE -eq 0)
     }

@@ -31,7 +31,7 @@
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>开箱即用</b><br>内置 XFCE 双面板与 Studio。Claude Code 在首次启动时安装，Codex CLI 按需安装。</td>
+<td width="33%" valign="top"><b>开箱即用</b><br>内置 XFCE 双面板与 Studio。Claude Code 首次打开时确认安装，VS Code 和 Codex CLI 随镜像预装。</td>
 <td width="33%" valign="top"><b>只走代理</b><br>sing-box TUN 接管全部流量和 DNS，没有直连出口；代理断开就断网，不会退回直连暴露真实 IP。</td>
 <td width="33%" valign="top"><b>环境统一</b><br>洛杉矶时区、美区英文环境，Chrome 锁定英文；容器里看不到真机的 Wi‑Fi、蓝牙和硬件信息。</td>
 </tr>
@@ -63,15 +63,20 @@
 
 默认布局使用 XFCE 自带的双面板。鼠标移到底边中央可唤出快捷栏，直接打开文件管理器、浏览器、终端、Claude 或 Codex，不必常驻工作台。`Super + 方向键` 分屏，`Ctrl + Alt + K` 搜索应用，`Ctrl + Alt + E` 打开代码目录。
 
+构建 VS Code 时默认并行下载，支持复用已完成的分段。网络较慢或代理限制并发时，参见 [构建排查](docs/deployment.md#vs-code-构建慢怎么办)。
+
 **第一次使用**请看[部署指南](docs/deployment.md#首次部署)；**已经安装旧版**请看[原地升级](docs/deployment.md#升级已有实例)。只想调整桌面和画质？看[Studio 使用说明](docs/studio.md)。
 
 ## 特性一览
 
-- **Studio 与 Codex CLI**：`Ctrl + Alt + G` 打开工作台，首页按 `5` 启动 Codex CLI。优先使用已有 CLI，缺失时经确认再安装。`Update Claude` 不更新 Codex。
+- **VS Code 与 Codex 更新**：桌面双击 **Update Codex & VS Code**。可用 `box-dev-update --check` 只检查版本，[查看单独更新命令](docs/deployment.md#开发工具更新)。
+- **性能模式**：工作台 → 桌面设置，选择低配置（30 FPS）或高性能（60 FPS）。拖动与采样即时调整，重启桌面容器后切换串流参数。默认跟随部署配置。
+- **Studio 2.0**：右键置顶应用、查看实时流量，在「项目」联动编辑器与终端，或进入「更新中心」确认更新及回退。详见 [工作台说明](docs/studio.md)。
+- **Studio 快速启动**：`Ctrl + Alt + G` 打开工作台，首页按 `5` 启动 Codex CLI，按 `6` 用 VS Code 打开 `/workspace/code`。Codex 优先使用用户已安装的 CLI，否则直接使用镜像内置版。`Update Claude` 不更新 Codex。
 
 - **开箱即用的 Claude 全家桶**
   - **Claude Desktop**：官方 Linux 桌面端（支持 `arm64` / `amd64`）
-  - **Claude Code CLI**：首次启动时安装，桌面快捷方式带 `--chrome` 参数
+  - **Claude Code CLI**：首次打开时确认安装，桌面快捷方式带 `--chrome` 参数
   - **Claude Duet**：桌面独立 Web App 入口（`https://claude.ai/duet`）
   - **Google Chrome + 官方 Claude 插件**：通过 Chrome 托管策略（`ExtensionInstallForcelist`）自动预装官方 **Claude in Chrome** 插件（`fcoeoabgfenejglbffodgkkbkcdhcgfn`）并随 Chrome 自动保持最新
   - **一键升级（`Update Claude`）**：桌面图标 / 应用菜单 / 终端 `box-update` 同步检查升级 Claude Desktop、Claude Code CLI、Chrome 及插件托管策略
@@ -248,7 +253,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 
 ## 首次使用
 
-1. 打开 `http://127.0.0.1:3000`（端口按配置）。双击 **Studio**，在首页按 `1–5` 分别打开 Claude、Claude Code、浏览器、终端和 Codex CLI。
+1. 打开 `http://127.0.0.1:3000`（端口按配置）。双击 **Studio**，在首页按 `1–6` 分别打开 Claude、Claude Code、浏览器、终端、Codex CLI 和 VS Code。
 2. 打开 **Google Chrome**，托管策略会自动拉取安装官方 **Claude in Chrome** 插件，登录后即可使用。
 3. 按需登录 Claude 和 Codex。Codex CLI 的默认工作目录为 `/workspace/code`；若要编辑宿主机项目，请先配置 `CODE_DIR`。
 4. 运行一次自检（`box-check`），确认国内外出口 IP、DNS、时区与语言均符合预期。
@@ -334,7 +339,8 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 - LinuxServer.io 的 `webtop` 底座镜像，以及其中的 Selkies、XFCE、Debian 软件包；
 - `ghcr.io/sagernet/sing-box`；
 - Claude 桌面版、Claude Code（Anthropic）和 Claude in Chrome 插件；
-- OpenAI Codex CLI（可选，首次使用时按需安装）；
+- Microsoft Visual Studio Code（镜像预装，使用须遵守其许可条款）；
+- OpenAI Codex CLI（镜像预装，首次使用需自行登录）；
 - Google Chrome（arm64 上可能改装 Chromium）；
 - GTK 等编译 keysync 模块时用到的系统库。
 

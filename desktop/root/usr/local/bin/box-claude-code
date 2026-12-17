@@ -1,0 +1,22 @@
+#!/bin/bash
+# Only an explicit interactive launch may bootstrap the CLI.
+set -eo pipefail
+cli="$HOME/.local/bin/claude"
+if [[ ! -x $cli ]]; then
+    [[ -t 0 ]] || { echo "Claude Code is not installed" >&2; exit 1; }
+    read -rp '首次使用 Claude Code，需要下载官方安装器。现在安装？[y/N] ' answer
+    [[ $answer == [Yy] ]] || exit 0
+    mkdir -p "$HOME/.local/state"
+    (
+        flock -w 120 9 || exit 1
+        [[ -x $cli ]] && exit 0
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 --retry 1 \
+            https://claude.ai/install.sh -o "$tmp" && bash "$tmp" && test -x "$cli"
+    ) 9>"$HOME/.local/state/claude-install.lock" || {
+        echo '安装未完成，请检查网络后重试。' >&2
+        exit 1
+    }
+fi
+exec "$cli" "$@"

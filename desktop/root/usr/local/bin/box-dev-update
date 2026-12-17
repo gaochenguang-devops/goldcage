@@ -1,0 +1,158 @@
+#!/usr/bin/python3
+"""Install verified stable releases in the persistent user profile, never as root."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+LOCAL = Path.home() / '.local'
+LIB = LOCAL / 'lib'
+TOOLS = {'codex': 'codex', 'vscode': 'code'}
+CURL = ['curl', '-q', '-fsSL', '--proto', '=https', '--proto-redir', '=https',
+        '--retry', '2', '--connect-timeout', '15']
+
+
+def metadata(url):
+    return json.loads(subprocess.check_output(CURL + ['--max-time', '60', url]))
+
+
+def release(tool):
+    cpu = {'x86_64': 'x64', 'aarch64': 'arm64'}[platform.machine()]
+    if tool == 'vscode':
+        data = metadata(f'https://update.code.visualstudio.com/api/update/linux-{cpu}/stable/latest')
+        return data['productVersion'], data['url'], data['sha256hash']
+    try:
+        data = metadata('https://releases.openai.com/codex/channels/latest')
+    except (subprocess.CalledProcessError, ValueError):
+        data = metadata('https://api.github.com/repos/openai/codex/releases/latest')
+    name = f'codex-package-{platform.machine()}-unknown-linux-musl.tar.gz'
+    asset = next((a for a in data['assets'] if a['name'] == name), None)
+    if not asset:
+        raise ValueError('找不到对应架构的 Codex 包')
+    return (data['tag_name'].removeprefix('rust-v'), asset['browser_download_url'],
+            asset['digest'].removeprefix('sha256:'))
+
+
+def number(version):
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+        raise ValueError(f'无法识别版本：{version}')
+    return tuple(map(int, version.split('.')))
+
+
+def version(binary):
+    env = dict(os.environ, DONT_PROMPT_WSL_INSTALL='1')
+    env.pop('VSCODE_IPC_HOOK_CLI', None)
+    with tempfile.TemporaryDirectory(dir='/var/tmp') as temp:
+        env['CODEX_HOME'] = temp
+        output = subprocess.check_output([binary, '--version'], env=env, text=True, timeout=30)
+    return output.splitlines()[0].removeprefix('codex-cli ')
+
+
+def install(tool, dest, latest, url, digest):
+    cmd = TOOLS[tool]
+    link = LOCAL / 'bin' / cmd
+    if (dest / 'data').exists():
+        raise ValueError('检测到便携版数据目录，已跳过以保护数据')
+    if dest.is_symlink() or (dest.exists() and not (dest / 'bin' / cmd).is_file()):
+        raise ValueError(f'非标准安装目录，请手动检查 {dest}')
+    if link.exists() or link.is_symlink():
+        if link.resolve() != dest / 'bin' / cmd and not (
+                link.is_file() and link.stat().st_size < 4096 and
+                str(dest / 'bin' / cmd).encode() in link.read_bytes()):
+            raise ValueError(f'保留自定义命令，请手动检查 {link}')
+    link.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=LIB) as folder:
+        stage = Path(folder)
+        archive = stage / 'download'
+        subprocess.run(CURL + ['--max-time', '600', '-o', archive, url], check=True)
+        with archive.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != digest:
+                raise ValueError('SHA-256 校验失败')
+        unpack = stage / 'unpack'
+        with tarfile.open(archive, 'r:gz') as package:
+            package.extractall(unpack, filter='data')
+        if tool == 'vscode':
+            unpack, = unpack.iterdir()
+        if version(unpack / 'bin' / cmd) != latest:
+            raise ValueError('下载版本不匹配')
+        old = LIB / ('.goldcage-previous-' + tool)
+        if old.exists() and dest.exists():
+            old.rename(stage / 'expired')
+        if dest.exists():
+            dest.rename(old)
+        try:
+            unpack.rename(dest)
+            if tool == 'codex' and not link.exists():
+                link.symlink_to(dest / 'bin' / cmd)
+        except BaseException:
+            if dest.exists():
+                dest.rename(unpack)
+            if old.exists() and not dest.exists():
+                old.rename(dest)
+            raise
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('tool', nargs='?', default='all', choices=['all', *TOOLS])
+    parser.add_argument('--rollback', action='store_true', help='与上个用户版互换')
+    parser.add_argument('--check', action='store_true', help='仅检查，不安装')
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        sys.exit('请以桌面用户运行，不要使用 sudo')
+    LIB.mkdir(parents=True, exist_ok=True)
+    lock = (LIB / '.goldcage-update.lock').open('a')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit('已有更新正在进行')
+    failed = False
+    for tool, cmd in TOOLS.items():
+        if args.tool not in ('all', tool):
+            continue
+        try:
+            dest = LIB / tool
+            if args.rollback and not args.check:
+                old = LIB / ('.goldcage-previous-' + tool)
+                if not old.is_dir() or not dest.is_dir() or old.is_symlink() or dest.is_symlink():
+                    raise ValueError('暂无可回退的用户版')
+                if (dest / 'data').exists():
+                    raise ValueError('已跳过便携版')
+                restored = version(old / 'bin' / cmd)
+                swap = LIB / ('.goldcage-swap-' + tool)
+                if swap.exists():
+                    raise ValueError(f'请先检查 {swap}')
+                dest.rename(swap)
+                try:
+                    old.rename(dest)
+                except OSError:
+                    swap.rename(dest)
+                    raise
+                swap.rename(old)
+                print(f'{tool}: 已切换到 {restored}')
+                continue
+            current = version(shutil.which(cmd, path=f'{LOCAL}/bin:/usr/local/bin:/usr/bin') or cmd)
+            latest, url, digest = release(tool)
+            print(f'{tool}: {current} → {latest}', flush=True)
+            if number(current) >= number(latest):
+                print('无需更新')
+            elif not args.check:
+                install(tool, dest, latest, url, digest)
+                print('已更新，重新打开应用生效。')
+        except Exception as exc:
+            failed = True
+            print(f'{tool}: {exc}', file=sys.stderr)
+    return int(failed)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

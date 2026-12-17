@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 BIN = Path(__file__).resolve().parent
 ASSETS = BIN.parent / 'share/studio'
@@ -21,13 +22,19 @@ def image():
                  'xfwm4', 'xfconf-query', 'xfdesktop', 'xev', 'xwininfo', 'xrandr',
                  'xmodmap', 'pgrep', 'thunar', 'flock', 'stdbuf', 'timeout'):
         require(shutil.which(tool), 'missing command: ' + tool)
-    for name in ('box-launchers', 'box-codex', 'box-studio', 'desktop-resize-watch'):
+    for name in ('box-claude-code', 'code', 'box-dev-update', 'box-launchers', 'box-codex', 'box-studio', 'desktop-resize-watch'):
         file = BIN / name
         require(os.access(file, os.X_OK), file)
-        if name == 'box-studio':
+        if name in ('box-studio', 'box-dev-update'):
             compile(file.read_text(), str(file), 'exec')
         else:
             subprocess.run(['bash', '-n', str(file)], check=True)
+    # Don't let a CLI or credentials on the persistent user volume mask a broken image.
+    with tempfile.TemporaryDirectory(dir='/var/tmp') as home:
+        subprocess.run([str(BIN / 'codex'), '--version'], check=True, timeout=20,
+                       env={'HOME': home, 'PATH': '/usr/local/bin:/usr/bin:/bin'})
+        subprocess.run([str(BIN / 'code'), '--version', '--user-data-dir=' + home],
+                       check=True, timeout=30, env={'HOME': home, 'PATH': '/usr/local/bin:/usr/bin:/bin'})
     import gi
     gi.require_version('Gtk', '3.0')
     gi.require_version('GdkPixbuf', '2.0')
@@ -39,7 +46,7 @@ def image():
     icons = 'studio code codex terminal sun globe folder dock/code dock/codex dock/files dock/web dock/terminal dock/search dock/duet dock/workspace'
     for icon in icons.split():
         GdkPixbuf.Pixbuf.new_from_file(str(ASSETS / (icon + '.png')))
-    print('GoldCage native-v1: GTK, XFCE, Studio, Codex launcher and icons OK')
+    print('GoldCage native-v3: GTK, XFCE, Studio, VS Code, Codex CLI and icons OK')
 
 
 def session():
@@ -49,9 +56,11 @@ def session():
     home = Path('/config')
     for name in ('.config/autostart/studio-setup.desktop',
                  '.local/share/applications/goldcage-studio.desktop',
+                 '.local/share/applications/vscode.desktop',
+                 '.local/share/applications/goldcage-dev-update.desktop',
                  '.local/share/applications/codex.desktop'):
         require((home / name).is_file(), name)
-    for name in ('box-studio', 'box-codex'):
+    for name in ('box-studio', 'box-codex', 'codex', 'code', 'box-dev-update'):
         require(os.access(BIN / name, os.X_OK), name)
 
 

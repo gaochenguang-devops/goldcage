@@ -34,3 +34,13 @@
 .xfce4-panel.background #actions-10 button {padding: 0 8px;}
 .xfce4-panel.background .tasklist button {margin: 3px 2px; padding: 0 6px;}
 .xfce4-panel.background separator {color: #7c6068;}
+.xfce4-panel.background .tasklist button:checked {
+  background: #443340; box-shadow: inset 0 -3px #f1bd7f;
+}
+.xfce4-panel.background .launcher button:hover {
+  background: #493744; border-radius: 12px;
+  box-shadow: inset 0 -3px #80d4bf;
+}
+.xfce4-panel.background #clock-8 button {
+  background: #332734; border-radius: 10px; margin: 4px 2px;
+}

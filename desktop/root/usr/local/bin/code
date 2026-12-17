@@ -1,0 +1,7 @@
+#!/bin/bash
+export DONT_PROMPT_WSL_INSTALL=1
+app=/opt/vscode
+if (( EUID != 0 )) && [[ -x "$HOME/.local/lib/vscode/bin/code" ]]; then
+  app="$HOME/.local/lib/vscode"
+fi
+exec "$app/bin/code" --no-sandbox "$@"

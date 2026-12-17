@@ -141,8 +141,9 @@
 | 应用 | 安装方式 | 说明 |
 |---|---|---|
 | Claude 桌面版 | 官方 apt 源，构建时校验签名指纹 | 启动参数 `--password-store=gnome-libsecret`，登录令牌存在空密码的 GNOME 钥匙环里（自启动时解锁） |
-| Claude Code | 首次启动时，用官方脚本以普通用户身份装进 `/config/.local` | 装在数据卷里，可以自己更新；桌面图标"Claude Code"会带 `--chrome` 启动 |
-| Codex CLI | 已安装则复用，缺失时由 `box-codex` 提示并经确认安装 | Studio 第 5 项和底栏入口默认在 `/workspace/code` 启动；不由 `box-update` 管理 |
+| Claude Code | 首次打开并确认后，用官方脚本以普通用户身份装进 `/config/.local` | 装在数据卷里，可以自己更新；桌面图标"Claude Code"会带 `--chrome` 启动 |
+| VS Code | `desktop/install-vscode.sh` 校验微软稳定版 1.151.0（amd64 / arm64）并解压至 `/opt/vscode` | `code` 优先加载用户更新版；与 Codex 共用 `box-dev-update` |
+| Codex CLI | `desktop/install-codex.sh` 按 amd64 / arm64 下载 [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0) 完整包，校验 SHA-256 后安装至 `/opt/codex`；用户版优先 | Studio 第 5 项和底栏入口默认在 `/workspace/code` 启动；不由 `box-update` 管理 |
 | Google Chrome | 官方 apt 源（arm64 没有官方包时退回 Chromium） | 托管策略强制安装 Claude in Chrome 插件；启动参数 `--password-store=basic` |
 | Claude Duet | Chrome `--app` 方式打开 `https://claude.ai/duet` | 只是一个启动器 |
 
@@ -185,12 +186,12 @@ GoldCage 防的是：Claude 和它打开的网页通过常见途径读到宿主�
 **容器启动顺序**（linuxserver 的 s6 初始化）：
 1. `05-locale-proxy`：锁定时区和语言；
 2. `10-identity`：生成或恢复 machine-id 和硬件身份（`/config/.identity`），有 DMI 时写入覆盖层；
-3. `30-user-setup`：配置 sudo，首次安装 Claude Code（只在数据卷里还没有时），生成启动器、自启动项和 HiDPI 设置，修正 Chrome 语言；
+3. `30-user-setup`：配置 sudo，不再等待 Claude Code 下载，生成启动器、自启动项和 HiDPI 设置，修正 Chrome 语言；
 4. Selkies 启动 `Xvfb :1` 和 XFCE。XFCE 自启动项负责解锁钥匙环、标记启动器为可信、预占几个特殊键码，以及在屏幕尺寸跟着浏览器窗口变化后让桌面按新尺寸重画（`desktop-resize-watch`）。
 
 启动时不运行 `box-update`，也没有定时升级；升级只由用户触发，见上文第 10 节第 7 条。
 
-**启动验收**：镜像构建阶段离线运行 `box-ready --image`，通过后标记 `io.goldcage.desktop=native-v1`。宿主脚本用 Compose 确认 `net` 的端口归属以及 `desktop` 容器 ID，检查根页面 HTTP 200；新版继续执行 `box-ready --session`。普通启动允许旧版镜像降级检查 XFCE 会话并发出提示；重建则要求新版标记和指定镜像 ID。直接运行 `docker compose up` 不会调用宿主脚本的等待、备份或回滚逻辑。
+**启动验收**：镜像构建阶段离线运行 `box-ready --image`，通过后标记 `io.goldcage.desktop=native-v3`。宿主脚本用 Compose 确认 `net` 的端口归属以及 `desktop` 容器 ID，检查根页面 HTTP 200；新版继续执行 `box-ready --session`。普通启动允许旧版镜像降级检查 XFCE 会话并发出提示；重建则要求新版标记和指定镜像 ID。直接运行 `docker compose up` 不会调用宿主脚本的等待、备份或回滚逻辑。
 
 **宿主机脚本**（`mac/`、`windows/`）：
 

@@ -8,7 +8,7 @@
 |---|---|
 | 第一次安装 | [首次部署](#首次部署) |
 | 已经能打开旧版桌面，想用新版底栏、Studio、Codex | [升级已有实例](#升级已有实例)，不要覆盖原配置 |
-| 只想换主题、调画质或安装 Codex | [按需调整](#按需调整)，无需重新构建镜像 |
+| 只想换主题、调画质或登录 Codex | [按需调整](#按需调整)，无需重新构建镜像 |
 | 想撤销改动 | [还原与排障](#还原与排障) |
 
 ## 首次部署
@@ -84,13 +84,13 @@ docker compose exec -T desktop /usr/local/bin/box-ready --session
 docker compose exec -T desktop /usr/local/bin/box-ready --image
 ```
 
-`--session` 检查 keysync 环境、XFCE 进程和启动入口；`--image` 检查系统工具、脚本语法、GTK 模块及图标。两者都不会安装 Codex、访问账户或执行联网测试，也无法代替实际输入和画面检查。
+`--session` 检查 keysync 环境、XFCE 进程和启动入口；`--image` 检查系统工具、脚本语法、GTK 模块、图标，并在临时用户目录运行内置 Codex 的版本检查。两者都不会安装 Codex、访问账户或执行联网测试，也无法代替实际输入和画面检查。
 
 ## 验收清单
 
 - **宿主机**：`docker compose ps` 中 `net`、`desktop` 正在运行。页面能打开、输入文字、启动终端才算桌面可用，不能只看脚本提示。
 - **原生桌面**：默认布局顶部为 Applications，底栏在窗口遮挡时会隐藏。把鼠标移到底边中央，点 Terminal；在终端中运行 `pwd` 应看到 `/workspace/code`。已有自定义布局可能不会自动新增第二面板。
-- **Studio**：双击 Studio 或按 `Ctrl + Alt + G`。首页按 `5` 打开 Codex CLI。未安装时可输入 `n` 取消，不影响其他应用。
+- **Studio**：双击 Studio 或按 `Ctrl + Alt + G`。首页按 `5` 打开 Codex CLI，按 `6` 用 VS Code 打开 `/workspace/code`。镜像已预装，无需首次下载。
 - **系统环境**：在 XFCE 终端执行下列命令。`LANG`、`LC_ALL` 应为 `en_US.UTF-8`，`TZ` 为 `America/Los_Angeles`。Studio 的中文文案和宿主机中文输入不改变系统语言。
 
 ```sh
@@ -99,11 +99,11 @@ command -v box-studio box-codex desktop-resize-watch
 xfconf-query -c xfce4-panel -p /panels
 ```
 
-`box-codex` 是启动助手，不等于 CLI 已安装。实际版本请用 `codex --version` 检查。需要查看网络状态时另行运行 `box-check`。
+用 `/usr/local/bin/codex --version` 检查镜像版，用 `box-codex --version` 检查桌面实际使用的版本。旧镜像需要重建，单纯重启不会增加预装版。需要查看网络状态时另行运行 `box-check`。
 
 ## 按需调整
 
-- **应用**：`Update Claude` 负责 Claude 桌面版、Claude Code、浏览器及插件策略，不负责 Codex 或桌面镜像。Codex 入口优先复用已有 CLI；缺失时经确认调用安装器。首次使用需自行登录。
+- **应用**：`Update Claude` 负责 Claude 桌面版、Claude Code、浏览器及插件策略，不负责 Codex 或桌面镜像。Codex 入口优先复用用户版，否则使用预装版。构建时需能下载 GitHub Releases 上的 Codex 包。首次使用需自行登录。
 - **桌面**：Studio → 桌面设置可即时切换风格。关闭 Studio 不会关闭底栏。
 - **串流**：`STREAM_FPS`、`STREAM_CRF`、`STREAM_STATIC_CRF` 默认分别为 `60 / 20 / 12`，默认关闭全彩。详见[参数表](studio.md#串流与部署)。修改实例的 `.env` 后，保存工作，在宿主机运行对应项目的 `docker compose up -d` 更新容器配置。无需重新构建镜像，但桌面可能重启。
 
@@ -116,3 +116,43 @@ xfconf-query -c xfce4-panel -p /panels
 | 有 Studio 但没有底栏 | 先检查智能隐藏和 `xfconf-query -c xfce4-panel -p /panels`。自定义布局或已有插件可能阻止创建。不要删除整个 XFCE 配置。 |
 | 快捷键无响应 | 点击桌面让浏览器获得焦点；若被宿主机拦截，使用面板和桌面图标。 |
 | 想还原外观 | 关闭旧版 Studio 后在桌面终端运行 `box-studio --restore`，保留 Studio 快捷键。若准备换回旧镜像，先按[卸载说明](studio.md#桌面设置)运行 `box-studio --uninstall`，再用旧源码和原挂载重建。还原外观不等于恢复数据。 |
+
+## 开发工具更新
+
+新版镜像预装微软 VS Code 和 Codex CLI。旧镜像需重建一次。构建需要访问微软下载站和 GitHub Releases，更新还需访问 update.code.visualstudio.com 与 releases.openai.com（备用 api.github.com）。
+
+保存工作并关闭待更新的应用，双击桌面 **Update Codex & VS Code**，或在桌面终端运行（无需 sudo）：
+
+```bash
+box-dev-update --check   # 仅检查稳定版
+box-dev-update           # 更新两款
+box-dev-update vscode    # 仅更新 VS Code
+box-dev-update codex     # 仅更新 Codex CLI
+```
+
+更新会核对官方元数据中的 SHA-256 并试运行新版，再替换 `~/.local/lib/vscode` 或 `~/.local/lib/codex`。保留 /config 即可跨重建使用；不改镜像底包、登录信息、扩展和系统语言。自定义安装请使用原包管理器更新。重开应用后用 `code --version` 和 `codex --version` 验证。原 Update Claude 入口仍单独管理 Claude 和浏览器。
+
+容器内 VS Code 与原有桌面入口一样使用 `--no-sandbox`，不应打开不可信项目或安装不可信扩展。
+
+### Studio 2.0 更新中心
+
+Ctrl + Alt + G → 更新中心。刷新版本只读本机，检查开发工具联网查询 Codex / VS Code。确认“更新全部”后依次执行 box-dev-update 和 box-update。进度条表示任务运行中，并非下载百分比；失败后可按组重试。日志位于 ~/.local/state/goldcage-studio/updates.log。
+
+开发工具成功替换已有用户版后，保留一个上个版本，需预留磁盘空间。关闭相关应用后，可使用回退按钮或 box-dev-update codex --rollback / box-dev-update vscode --rollback 互换版本。首次从镜像版安装、无历史副本时不能回退。Claude 和浏览器不支持此回退。旧镜像需重建以包含新版面板和工作台。
+
+### 桌面性能升级
+
+旧镜像需先重建。Ctrl + Alt + G → 桌面设置 → [性能模式](studio.md#性能模式)。保存工作后在对应实例执行 `docker compose restart desktop`，重新连接浏览器；不必为切换模式重新构建。仅刷新网页不会重新加载服务端配置。
+
+新实例启动不再等待 Claude Code 安装。首次从工作台或桌面打开 Claude Code 时确认下载，已有安装直接复用。也可在终端执行 `box-claude-code`。此优化不代表应用登录、更新或镜像构建可以脱机完成。
+
+BuildKit 分架构缓存 Codex 与 VS Code 安装包，复用前校验 SHA-256。缓存位于构建器，不写入最终镜像；清理构建缓存后需要重新下载。
+
+### VS Code 构建慢怎么办？
+
+VS Code 独立构建，BuildKit 可与桌面依赖安装并行处理。默认认证微软 HTTPS 下载站，先请求首段，再以最多 4 个连接下载其余分段。每段 16 MiB，缓存可跨构建复用，最后校验整个文件的 SHA-256。使用同一构建器和架构重试，无需清缓存。分段失败会尝试单连接；代理不支持 Range 或限并发时，在实例 .env 加入 `VSCODE_CONNECTIONS=1`，直接用单连接。此选项不调整运行时的网络代理。
+
+用 `docker compose --progress plain build desktop` 查看详细日志：
+- `downloaded part` / `cached part` 是分段编号，不按顺序完成。
+- `verified archive cache hit` 表示无需下载，但仍要解压。整个阶段显示 `CACHED` 时可直接跳过安装。
+- `extracting` 之后主要是解压和文件系统写入，镜像导出另计。amd64 安装包约 348 MiB，展开约 965 MiB。多个相同架构的构建争用同一下载缓存时会等待锁。

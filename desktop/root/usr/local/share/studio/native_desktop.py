@@ -173,3 +173,23 @@ def refresh_panel():
                            GLib.Variant("(s)", ("org.xfce.Panel",)), None, 0, 3000, None)
     if active.unpack()[0]:
         subprocess.run(["xfce4-panel", "--restart"], check=True, timeout=8)
+
+
+def editor_pin(ids, read):
+    """Use a new ID so existing launchers and their settings never move."""
+    base = "/plugins/plugin-212"
+    folder = PANEL_DIR / "launcher-212"
+    if not ids or 207 not in ids or 212 in ids or folder.exists() or read((PANEL, base, "string")) is not None:
+        return {}, {}
+    ids = list(ids)
+    ids.insert(ids.index(207) + 1, 212)
+    file = folder / "gold-212.desktop"
+    return {(PANEL, base, "string"): "launcher",
+            (PANEL, base + "/items", "string[]"): [file.name],
+            PLUGINS: ids}, {file: """[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+Exec=/usr/local/bin/code /workspace/code
+Icon=/opt/vscode/resources/app/resources/linux/code.png
+Terminal=false
+"""}

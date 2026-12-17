@@ -7,15 +7,16 @@
 ## XFCE 原生桌面
 
 - 顶部 Applications 菜单、当前窗口高亮、双行工作区缩略图与单行时钟。底部为 XFCE 内置的第二面板，不要求 Studio 常驻；有窗口覆盖时智能隐藏，移到屏幕底边中央可唤出。仅在原版单面板布局且没有冲突时创建。
-- 底栏依次为 Files、浏览器、Terminal、Claude、Claude Code、Codex、Studio、应用搜索、显示桌面。Terminal 与 Codex 默认打开 /workspace/code。
+- 底栏依次为 Files、浏览器、Terminal、Claude、Claude Code、Codex、VS Code、Studio、应用搜索、显示桌面。Terminal 与 Codex 默认打开 /workspace/code。
 - Super + 方向键：上下左右分屏；Ctrl + Alt + K：应用搜索；Ctrl + Alt + E：代码文件夹。已有绑定不替换，若宿主机截获按键请改用面板。
 - 所有模式默认关闭 GTK 动画和切窗预览，调整窗口大小只绘制边框，松手再重绘内容。轻量模式移动窗口也使用线框。默认终端采用深色高对比度配色；保留已有自定义配色。系统语言、时区、地区、壁纸不变。
 - 配置存放于 XFCE 自有设置及用户配置目录，不替换已有 gtk.css。还原时仅删除未自行修改的生成文件。若自行调整了底栏结构，将保留自定义底栏。
 
 ## 快速启动
 
-- 在工作台首页按 1、2、3、4、5 分别打开 Claude、Claude Code、Chrome（或 Chromium）、终端和 Codex CLI。前四项沿用原启动器。
-- Codex：工作台经 `box-codex` 启动，优先查找 `~/.local/bin` 下的 CLI。默认在 `/workspace/code` 打开终端。已安装时直接运行；未安装时先征求确认，再使用 [OpenAI 官方安装器](https://developers.openai.com/codex/cli/)。取消不会下载。保留既有的 `codex.desktop` 与登录配置。
+- 默认在工作台首页按 1、2、3、4、5、6 分别打开 Claude、Claude Code、Chrome（或 Chromium）、终端、Codex CLI 和 VS Code。第 6 张卡片会在新窗口打开 `/workspace/code`，未挂载时打开空窗口。
+- VS Code：从桌面打开，或在项目目录运行 `code .`。桌面 **Update Codex & VS Code** 可更新两款工具。
+- Codex：工作台经 `box-codex` 启动，优先查找 `~/.local/bin` 下的 CLI。默认在 `/workspace/code` 打开终端。没有用户版时直接运行镜像内置的 `/usr/local/bin/codex`，无需下载安装。保留既有的 `codex.desktop` 与登录配置。
 - 主目录是当前用户的目录；代码、桌面、下载分别是 `/workspace/code`、`/workspace/Desktop`、`/workspace/Downloads`。是否连接宿主机取决于已有挂载配置，未配置时可能是空卷。
 - 每两秒读取一次容器 cgroup v2 CPU 时间和内存、主目录所在文件系统余量。CPU 按可用 CPU 核数及配额归一化；内存含文件缓存。磁盘条显示已用比例，文字为剩余空间。不支持的计数器显示“不可用”。
 - 首次登录时仅在检测到默认面板、默认深色主题且未指定菜单图标时自动应用暮色。已注册的 Ctrl + Alt + G 不会被覆盖。
@@ -54,3 +55,22 @@ box-studio --uninstall
 bash tools/desktop-test/isolate.sh python3 -B tools/desktop-test/settings.py
 bash tools/desktop-test/isolate.sh bash tools/desktop-test/smoke.sh
 ```
+
+## Studio 2.0
+
+- 首页右键卡片移到首位，数字键跟随新顺序。VS Code、Chrome、Claude 优先尝试激活已显示的同类窗口。底栏在 Codex 后新增 VS Code，检测到用户重排时不改布局。
+- 网络曲线显示 eth0 收发合计的最近 24 个采样点，相对峰值缩放，不代表代理可用性。
+- 项目页可选目录，用 VS Code、Codex、Claude Code、终端或文件管理器打开，也能复制路径。最近十个目录保存于 ~/.local/state/goldcage-studio/projects.txt。
+- 更新中心显示本机版本。检查开发工具不会安装。Claude 与浏览器按原 box-update 脚本成组更新，需阅读日志确认各项结果。更新中请勿关闭桌面会话。
+
+## 性能模式
+
+在「桌面设置」选择运行模式，独立于深浅主题。选择后写入持久化的 Studio 状态，窗口拖动、缩放及首页采样立即切换；串流在下次桌面容器启动时应用。不同客户端和网络的实际帧率可能低于目标。
+
+| 模式 | FPS / 动态 CRF / 静态 CRF | 窗口移动 / 缩放 | 采样 |
+|---|---|---|---|
+| 低配置 | 30 / 26 / 16 | 线框 / 线框 | 5 秒 |
+| 高性能 | 60 / 18 / 12 | 实时 / 实时 | 2 秒 |
+| 跟随部署配置（默认） | 取 Compose 的 STREAM_* | 沿用外观预设 | 2 秒 |
+
+低配置关闭应用搜索的常驻服务选项，不强制结束现有窗口。离开首页、最小化、隐藏、关闭后移除资源采样定时器。高性能模式可能消耗更多 CPU 和带宽。恢复自定义串流参数请选「跟随部署配置」并重启桌面容器。

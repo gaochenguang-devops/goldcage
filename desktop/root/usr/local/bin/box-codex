@@ -1,26 +1,14 @@
 #!/bin/bash
 # Run in an XFCE terminal as the user. No installation during login or rebuild.
 set -u
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 if [[ -d /workspace/code ]]; then
   cd /workspace/code || exit 1
 else
   cd "$HOME" || exit 1
 fi
 if ! command -v codex >/dev/null; then
-  echo '未找到 Codex CLI。可从 https://chatgpt.com/codex/install.sh 安装到当前用户。'
-  read -r -p '现在下载并安装？[y/N] ' answer || exit 0
-  [[ $answer == [yY] ]] || exit 0
-  installer=$(mktemp) || exit 1
-  trap 'rm -f -- "$installer"' EXIT
-  if ! curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
-       https://chatgpt.com/codex/install.sh -o "$installer" ||
-     ! sh "$installer" || ! command -v codex >/dev/null; then
-    echo '安装未完成。请检查网络或参考 https://developers.openai.com/codex/cli/'
-    read -r -p '按回车关闭…' _ || :
-    exit 1
-  fi
-  rm -f -- "$installer"
-  trap - EXIT
+  echo 'Codex CLI 缺失，请重建 GoldCage 桌面镜像。' >&2
+  exit 127
 fi
 exec codex "$@"

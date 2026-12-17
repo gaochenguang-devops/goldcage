@@ -20,7 +20,7 @@
 #studio .clock {font-size:48px;font-weight:300;letter-spacing:-1px;color:#fff3e3;}
 #studio .date {font-size:13px;color:#f2ccba;}
 #studio .key {font-size:11px;font-weight:600;color:#baaebe;border:1px solid #514857;border-radius:5px;padding:1px 6px;}
-#studio button.app {padding:14px 15px;}
+#studio button.app {padding:14px 9px;}
 #studio .appname {font-size:15px; font-weight:700;}
 #studio .meters {border:1px solid #37313c; border-radius:11px; background:#211e27;padding:14px 17px;}
 #studio .value {font-size:13px; font-weight:600;}
@@ -35,3 +35,8 @@
 #studio .warning {color:#ffb596; font-size:12px;}
 #studio viewport {background:transparent;}
 #studio scrollbar slider {background:#6b5967;min-width:5px;}
+#studio .console {background:#1f1c25; border:1px solid #403849; border-radius:12px; padding:12px;}
+#studio .console label {font-family:monospace; font-size:12px; color:#ace2d0;}
+#studio .primary {background:#483039;color:#ffdda8;border-color:#906648;}
+#studio .primary:hover {background:#67404c;}
+#studio button:disabled {opacity:0.55;}

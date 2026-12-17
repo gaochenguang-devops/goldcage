@@ -1,0 +1,15 @@
+#!/usr/bin/with-contenv bash
+# Read profile as the desktop user, never source user-controlled shell code.
+set -eu
+mode=$(timeout 3 /command/s6-setuidgid abc jq -r '.performance // "custom"' \
+    /config/.local/state/goldcage-studio/state.json 2>/dev/null || :)
+case "$mode" in
+    low)  fps=30; motion=26; still=16 ;;
+    high) fps=60; motion=18; still=12 ;;
+    *) exit 0 ;;  # Keep the Compose STREAM_* settings.
+esac
+dir=/run/s6/container_environment
+printf '%s' "$fps,8-120" > "$dir/SELKIES_FRAMERATE"
+printf '%s' "$motion,5-50" > "$dir/SELKIES_VIDEO_CRF"
+printf '%s' "$still,5-50" > "$dir/SELKIES_VIDEO_PAINTOVER_CRF"
+echo "[init] Studio: $mode ($fps fps, CRF $motion/$still)"

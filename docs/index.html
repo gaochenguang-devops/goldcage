@@ -175,7 +175,7 @@ footer h3{font-size:16px;margin-bottom:6px}
 <section class="band" id="inside">
  <div class="wrap">
   <h2>笼子里有什么</h2>
-  <p class="lead">顶部切换窗口，底栏启动应用。按 Ctrl + Alt + G 打开 Studio，按 5 启动 Codex CLI。关闭 Studio 后，底栏仍能使用。</p>
+  <p class="lead">顶部切换窗口，底栏启动应用。按 Ctrl + Alt + G 打开 Studio，按 5 启动 Codex CLI，按 6 打开 VS Code。关闭 Studio 后，底栏仍能使用。</p>
   <figure style="margin:30px 0 0">
    <a href="assets/native-desktop.png"><img src="assets/native-desktop.png" alt="XFCE 桌面顶部的任务栏与底部居中的应用快捷栏" loading="lazy" width="1440" height="900" style="display:block;width:100%;height:auto;border-radius:14px"></a>
    <figcaption class="fine">独立 XFCE 会话实拍 · 点击查看原图</figcaption>
@@ -274,9 +274,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 
 const apps=[
  ["XFCE 与 Studio","底栏智能隐藏，Super + 方向键分屏。Studio 可切换桌面风格、查看资源用量。"],
- ["Codex CLI","默认在 /workspace/code 启动。复用已有 CLI，未安装时先询问，再下载。"],
+ ["VS Code","镜像预装。桌面 Update Codex & VS Code 可同时更新两款工具。"],
+ ["Codex CLI","默认在 /workspace/code 启动。镜像已预装，优先复用已有用户版。"],
  ["Claude 桌面版","官方 Linux 桌面端，支持 arm64 和 amd64；Code 标签页可以直接用本地模式。"],
- ["Claude Code","首次启动时安装到用户目录；桌面图标一键带 --chrome 启动。"],
+ ["Claude Code","首次打开时确认安装到用户目录；桌面图标一键带 --chrome 启动。"],
  ["Chrome 与 Claude in Chrome","托管策略自动安装官方插件，锁定英文界面，禁止同步偏好设置。"],
  ["Claude Duet","桌面上的独立网页应用入口。"],
  ["一键升级","桌面图标 Update Claude 或终端里的 box-update，手动更新 Claude、Claude Code、浏览器及插件策略。不会更新 Codex 或重建镜像。"],

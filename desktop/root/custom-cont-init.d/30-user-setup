@@ -11,12 +11,7 @@ abc ALL=(ALL) NOPASSWD:ALL
 EOF
 chmod 440 /etc/sudoers.d/90-nopasswd
 
-# 2) Claude Code 命令行版：以普通用户装进 /config/.local（持久卷），这样它能自己后台更新
-if [ ! -x "$H/.local/bin/claude" ]; then
-  echo "[init] 安装 Claude Code..."
-  s6-setuidgid "$U" env HOME="$H" bash -o pipefail -c 'curl --connect-timeout 10 --max-time 60 --retry 1 -fsSL https://claude.ai/install.sh | bash && test -x "$HOME/.local/bin/claude"' \
-    || echo "[init] Claude Code 安装失败，下次启动会重试" >&2
-fi
+# 2) Claude Code is installed on demand by box-claude-code, never during desktop startup.
 grep -q '.local/bin' "$H/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$H/.bashrc"
 grep -q '.local/bin' "$H/.profile" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$H/.profile"
 

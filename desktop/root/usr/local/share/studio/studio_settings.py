@@ -93,8 +93,26 @@ def apply(action):
         data = state()
         keys = data["keys"]
         changes, files = {}, {}
-        if action == "setup":
-            if data.get("native_version") == 1:
+        if action == "setup" and data.get("native_version") == 1:
+            ids = read(native.PLUGINS)
+            if ids == keys.get("|".join(native.PLUGINS), {}).get("after") and data.get("native_files"):
+                changes, files = native.editor_pin(ids, read)
+                data["native_files"].update({str(f.relative_to(HOME)): native.digest(v.encode())
+                                             for f, v in files.items()})
+            data["native_version"] = 2
+            action = "migrate"
+        if action in ("low", "high", "custom"):
+            data["performance"] = action
+            service = ("xfce4-appfinder", "/enable-service", "bool")
+            record = keys.get("|".join(service))
+            if action == "low":
+                changes[service] = "false"
+            elif record and read(service) == record["after"]:
+                changes[service] = record["before"]
+        elif action == "migrate":
+            pass
+        elif action == "setup":
+            if data.get("native_version") == 2:
                 return
             if not data.get("installed") and read(HOTKEY) is None:
                 changes[HOTKEY] = STUDIO
@@ -111,7 +129,7 @@ def apply(action):
                         changes[key] = val
                 data["mode"] = mode
             data["installed"] = True
-            data["native_version"] = 1
+            data["native_version"] = 2
         elif action in MODES:
             changes = settings(action)
             data["mode"] = action
@@ -136,6 +154,7 @@ def apply(action):
                 files = native.generated_files(data)
                 data.pop("native_files", None)
             data.pop("mode", None)
+            data.pop("performance", None)
             if action == "uninstall":
                 data.pop("installed", None)
                 data.pop("native_version", None)
@@ -147,10 +166,18 @@ def apply(action):
             changes.update(native.terminal(read))
             if not data.get("native_files"):
                 dock, files = native.dock(read)
+                pins, extra = native.editor_pin(dock.get(native.PLUGINS), read)
+                dock.update(pins)
+                files.update(extra)
                 changes.update(dock)
                 data["native_files"] = {str(f.relative_to(HOME)): native.digest(v.encode())
                                         for f, v in files.items()}
 
+        if action in MODES or action in ("low", "high", "custom") or (action == "setup" and data.get("mode")):
+            profile = data.get("performance", "custom")
+            outline = profile == "low" or (profile == "custom" and data.get("mode") == "swift")
+            changes[("xfwm4", "/general/box_move", "bool")] = "true" if outline else "false"
+            changes[("xfwm4", "/general/box_resize", "bool")] = "false" if profile == "high" else "true"
         undo, prior = {}, {}
         try:
             for path, text in files.items():
@@ -189,7 +216,7 @@ def apply(action):
                 else:
                     path.write_bytes(content)
             raise
-        if native.PANELS in undo:
+        if native.PANELS in undo or native.PLUGINS in undo:
             native.refresh_panel()
         if files and action in ("restore", "uninstall"):
             # Avoid racing the old panel file monitors during removal.

@@ -1,8 +1,21 @@
 # syntax=docker/dockerfile:1
 # GoldCage 桌面镜像：Debian + XFCE 桌面（Selkies 串流，浏览器访问）
-# 预装：Claude 桌面版（官方 apt 源）、Google Chrome（arm64 无官方包时退回 Chromium）、
+# 预装：VS Code、Codex CLI、Claude 桌面版（官方 apt 源）、Google Chrome（arm64 无官方包时退回 Chromium）、
 #       中文字体、fcitx5（已安装，默认不启动）、gnome-keyring（保存 Claude 登录状态）、ssh 客户端、keysync 输入法模块
 ARG BASE_IMAGE=lscr.io/linuxserver/webtop:debian-xfce
+
+# BuildKit can prepare VS Code alongside keysync and the main desktop packages.
+FROM ${BASE_IMAGE} AS vscode
+ARG TARGETARCH
+RUN if ! command -v curl >/dev/null || [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then \
+        apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; \
+    fi
+ARG VSCODE_CONNECTIONS=4
+COPY install-vscode.sh /tmp/install-vscode.sh
+RUN --mount=type=cache,id=gc-vscode-${TARGETARCH},target=/var/cache/gc,sharing=locked \
+    sed -i 's/\r$//' /tmp/install-vscode.sh && \
+    sh /tmp/install-vscode.sh "$TARGETARCH" /opt/vscode /var/cache/gc && \
+    rm /tmp/install-vscode.sh
 
 # --- 编译 keysync GTK 输入法模块（防丢字，原理见 keysync/im-keysync.c 开头注释）---
 # 用同一个底座编译，保证和运行时的 GTK 版本一致；编译工具只留在这一阶段，不进最终镜像
@@ -52,7 +65,7 @@ RUN --mount=type=cache,id=gc-apt-${TARGETARCH},target=/var/cache/apt,sharing=loc
         fonts-noto-cjk fonts-noto-color-emoji \
         fcitx5 fcitx5-chinese-addons fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 \
         fcitx5-frontend-qt5 fcitx5-config-qt im-config \
-        gnome-keyring libsecret-1-0 libsecret-tools dbus-x11 xfce4-terminal python3-gi gir1.2-gtk-3.0 thunar x11-utils \
+        gnome-keyring libsecret-1-0 libsecret-tools dbus-x11 xfce4-terminal python3-gi gir1.2-gtk-3.0 thunar x11-utils xdotool \
         xfce4-appfinder xfce4-panel xfce4-session xfdesktop4 xfwm4 xfconf x11-xserver-utils util-linux libglib2.0-bin; \
     \
     # --- 固定时区、地区与语言为美国洛杉矶 (America/Los_Angeles / en_US.UTF-8) ---
@@ -86,8 +99,8 @@ RUN --mount=type=cache,id=gc-apt-${TARGETARCH},target=/var/cache/apt,sharing=loc
     retry apt-get update; \
     # 不装推荐包：Cowork 需要的 QEMU/KVM 在容器里用不了
     retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends claude-desktop; \
-    retry env DEBIAN_FRONTEND=noninteractive apt-get install -y google-chrome-stable \
-        || retry env DEBIAN_FRONTEND=noninteractive apt-get install -y chromium; \
+    retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends google-chrome-stable \
+        || retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends chromium; \
     \
     # 固定、与真机无关的 machine-id
     echo "c1a0deb0c1a0deb0c1a0deb0c1a0deb0" > /etc/machine-id; \
@@ -112,9 +125,20 @@ RUN set -eux; \
         /usr/share/selkies/web-fixed/index.html; \
     grep -q '/\*dpr\*/' /usr/share/selkies/web-fixed/index.html
 
+# Keep the binary outside /config and the script normalization pass below.
+COPY install-codex.sh /tmp/install-codex.sh
+RUN --mount=type=cache,id=gc-codex-${TARGETARCH},target=/var/cache/gc,sharing=locked \
+    sed -i 's/\r$//' /tmp/install-codex.sh && \
+    sh /tmp/install-codex.sh "$TARGETARCH" /opt/codex /var/cache/gc && \
+    ln -s /opt/codex/bin/codex /usr/local/bin/codex && \
+    rm /tmp/install-codex.sh
+
+# Link a reusable output layer, independent of changes to the desktop or Codex.
+COPY --link --from=vscode /opt/vscode/ /opt/vscode/
+
 COPY root/ /
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
         -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +
 RUN sed -i 's/\r$//' /usr/local/share/studio/*.desktop && \
     /usr/local/bin/box-ready --image
-LABEL io.goldcage.desktop="native-v1"
+LABEL io.goldcage.desktop="native-v3"

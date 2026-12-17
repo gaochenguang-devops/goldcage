@@ -81,12 +81,44 @@ cat > "$tmp/claude-code.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Claude Code
-Exec=xfce4-terminal --working-directory=/workspace/code -e "bash -lc '/config/.local/bin/claude --chrome; exec bash'"
+Exec=xfce4-terminal --working-directory=/workspace/code -e "bash -lc '/usr/local/bin/box-claude-code --chrome; exec bash'"
 Icon=/usr/local/share/studio/dock/code.png
 Terminal=false
 Categories=Development;
 EOF
 publish claude-code.desktop
+
+cat > "$tmp/vscode.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+Exec=/usr/local/bin/code %F
+Icon=/opt/vscode/resources/app/resources/linux/code.png
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=Code
+EOF
+if [[ -d /workspace/code ]]; then
+  echo 'Path=/workspace/code' >> "$tmp/vscode.desktop"
+fi
+# Respect existing personal shortcuts on upgraded profiles.
+if { [[ ! -e "$APPS/vscode.desktop" ]] || cmp -s "$tmp/vscode.desktop" "$APPS/vscode.desktop"; } &&
+   { [[ ! -e "$H/Desktop/vscode.desktop" ]] || cmp -s "$tmp/vscode.desktop" "$H/Desktop/vscode.desktop"; }; then
+  publish vscode.desktop
+elif [[ ! -e "$APPS/vscode.desktop" ]]; then
+  install -m644 "$tmp/vscode.desktop" "$APPS/vscode.desktop"
+fi
+
+cat > "$tmp/goldcage-dev-update.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Update Codex & VS Code
+Exec=xfce4-terminal --hold --execute /usr/local/bin/box-dev-update
+Icon=system-software-update
+Terminal=false
+Categories=Development;
+EOF
+publish goldcage-dev-update.desktop
 
 # Keep existing user-defined Codex launchers. On fresh profiles use the bundled
 # helper and allow trust only when the contents match our generated entry.

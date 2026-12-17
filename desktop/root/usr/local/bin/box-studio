@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import threading
 
 ASSETS = Path(__file__).resolve().parents[1] / "share/studio"
 sys.path.insert(0, str(ASSETS))
@@ -28,6 +29,7 @@ APPS = [
     ("Chrome", "浏览器", "globe", ["google-chrome", "com.google.Chrome", "chromium"]),
     ("Terminal", "终端", "terminal", ["xfce4-terminal"]),
     ("Codex", "OpenAI CLI", "codex", ["codex"]),
+    ("VS Code", "代码编辑器", "vscode", ["vscode"]),
 ]
 FOLDERS = [("主目录", Path.home()), ("代码", Path("/workspace/code")),
            ("桌面", Path("/workspace/Desktop")), ("下载", Path("/workspace/Downloads"))]
@@ -58,8 +60,13 @@ def button(content, callback, style=""):
 
 
 def icon(name, size):
+    path = ASSETS / (name + ".png")
+    if name == "vscode":
+        path = Path("/opt/vscode/resources/app/resources/linux/code.png")
+        if not path.is_file():
+            path = ASSETS / "code.png"
     return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
-        str(ASSETS / (name + ".png")), size, size, True))
+        str(path), size, size, True))
 
 
 class Resources:
@@ -114,11 +121,11 @@ class Studio(Gtk.ApplicationWindow):
         bar.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
             str(ASSETS / "studio.png"), 32, 32, True)))
         bar.add(label("GoldCage", "brand"))
-        fill(bar, label("STUDIO", "edition"))
+        fill(bar, label("STUDIO  2.0", "edition"))
         self.tabs = [button(title, lambda i=i: self.page(i), "tab") for i, title in
-                     enumerate(["工作台", "桌面设置"])]
-        for b in self.tabs:
-            bar.add(b)
+                     enumerate(["工作台", "桌面设置", "项目", "更新中心"])]
+        for index in (2, 3, 0, 1):
+            bar.add(self.tabs[index])
         base.add(bar)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -129,6 +136,8 @@ class Studio(Gtk.ApplicationWindow):
         fill(base, self.scroll)
         self.stack.add_named(self.dashboard(), "0")
         self.stack.add_named(self.options(), "1")
+        self.stack.add_named(self.projects(), "2")
+        self.stack.add_named(self.updates(), "3")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -140,14 +149,36 @@ class Studio(Gtk.ApplicationWindow):
         self.shortcut = ("Ctrl + Alt + G   打开工作台" if prefs.read(prefs.HOTKEY) == prefs.STUDIO
                          else f"按 1 – {len(APPS)} 快速启动")
         self.note(self.shortcut)
+        self.sampler = None
+        self.interval = 5 if prefs.state().get("performance") == "low" else 2
+        self.minimized = False
+        self.connect("map", self.sync_sampler)
+        self.connect("unmap", self.stop_sampler)
+        self.connect("destroy", self.stop_sampler)
+        self.connect("window-state-event", self.window_state)
         self.show_all()
         self.page(0)
-        self.update()
-        timer = GLib.timeout_add_seconds(2, self.update)
-        self.connect("destroy", lambda *_: GLib.source_remove(timer))
+
+    def window_state(self, widget, event):
+        self.minimized = bool(event.new_window_state & Gdk.WindowState.ICONIFIED)
+        self.sync_sampler()
+
+    def stop_sampler(self, *_):
+        if self.sampler is not None:
+            GLib.source_remove(self.sampler)
+            self.sampler = None
+        self.previous = None
+
+    def sync_sampler(self, *_):
+        if self.minimized or not self.get_mapped() or self.stack.get_visible_child_name() != "0":
+            self.stop_sampler()
+        elif self.sampler is None:
+            self.resources.last = None
+            self.update()
+            self.sampler = GLib.timeout_add_seconds(self.interval, self.update)
 
     def dashboard(self):
-        page = row(15, True)
+        page = row(10, True)
         hero = styled(row(1, True), "hero")
         hero.add(label("G O L D C A G E    /    金 丝 笼", "gold"))
         self.clock = label("", "clock")
@@ -159,7 +190,12 @@ class Studio(Gtk.ApplicationWindow):
         fill(top, label("快速启动", "title"))
         top.add(label(f"按 1 – {len(APPS)} 启动应用", "muted"))
         page.add(top)
-        cards = row(12, homogeneous=True)
+        self.order_file = prefs.STATE / "app-order"
+        if self.order_file.is_file():
+            order = self.order_file.read_text().splitlines()
+            if sorted(order) == sorted(a[0] for a in APPS):
+                APPS.sort(key=lambda a: order.index(a[0]))
+        cards = row(8, homogeneous=True)
         for i, (name, desc, symbol, _) in enumerate(APPS):
             card = row(9, True)
             line = row()
@@ -173,7 +209,11 @@ class Studio(Gtk.ApplicationWindow):
             names.add(label(name, "appname"))
             names.add(label(desc, "muted"))
             card.add(names)
-            cards.add(button(card, lambda index=i: self.launch(index), "app"))
+            tile = button(card, lambda name=name: self.launch(next(i for i,a in enumerate(APPS) if a[0] == name)), "app")
+            tile.number = num
+            tile.set_tooltip_text("右键移到首位 · 数字键跟随顺序")
+            tile.connect("button-press-event", self.move_first, cards)
+            cards.add(tile)
         page.add(cards)
         page.add(label("常用目录", "title"))
         folders = row(12, homogeneous=True)
@@ -186,7 +226,7 @@ class Studio(Gtk.ApplicationWindow):
             folders.add(b)
         page.add(folders)
         meters = styled(row(18, homogeneous=True), "meters")
-        res = Resources()
+        self.resources = res = Resources()
         self.meters = []
         for title, metric, style in [("CPU", res.cpu, ""), ("内存", res.memory, "mint"),
                                      ("数据盘", res.disk, "lilac")]:
@@ -201,17 +241,55 @@ class Studio(Gtk.ApplicationWindow):
             meters.add(box)
             self.meters.append((metric, value, meter))
         page.add(meters)
+        self.net = label("", "small")
+        self.previous = None
+        self.samples = []
+        page.add(self.net)
         return page
 
+    def move_first(self, tile, event, cards):
+        if event.button != 3:
+            return False
+        index = cards.get_children().index(tile)
+        cards.reorder_child(tile, 0)
+        APPS.insert(0, APPS.pop(index))
+        for i, child in enumerate(cards.get_children()):
+            child.number.set_text(str(i+1))
+        try:
+            self.order_file.parent.mkdir(parents=True, exist_ok=True)
+            self.order_file.write_text("\n".join(a[0] for a in APPS))
+            self.note("已保存启动顺序 · 快捷键同步变化")
+        except OSError as exc:
+            self.note(str(exc), True)
+        return True
+
+    def traffic(self):
+        try:
+            rows = [line.split(":",1)[1].split() for line in Path("/proc/net/dev").read_text().splitlines()
+                    if line.strip().startswith("eth0:")]
+            now = time.monotonic(), int(rows[0][0]), int(rows[0][8])
+            if self.previous:
+                dt = now[0] - self.previous[0]
+                rx, tx = [max(0,now[i]-self.previous[i])/dt/1024 for i in (1,2)]
+                self.samples = (self.samples + [rx+tx])[-24:]
+                peak = max(1,max(self.samples))
+                graph = "".join("▁▂▃▄▅▆▇█"[int(v/peak*7)] for v in self.samples)
+                self.net.set_text(f"eth0     ↓ {rx:.1f} KiB/s     ↑ {tx:.1f} KiB/s       {graph}")
+            else:
+                self.net.set_text("eth0 · 采样中")
+            self.previous = now
+        except (IndexError, ValueError, OSError):
+            self.net.set_text("eth0 · 不可用")
+
     def options(self):
-        page = row(16, True)
+        page = row(8, True)
         page.add(label("桌面风格", "title"))
         page.add(label("即时调整 XFCE 窗口与面板。工作台保持深色，原壁纸和图标位置不变。", "small"))
         self.presets = {}
         cards = row(12, homogeneous=True)
         for mode, symbol, desc in [("dusk", "☾", "深色界面 · 36 px 面板"),
                                    ("day", "☀", "浅色界面 · 36 px 面板"),
-                                   ("swift", "ϟ", "省动画 · 线框拖动 · 30 px")]:
+                                   ("swift", "ϟ", "省动画 · 紧凑面板 · 30 px")]:
             card = row(8, True)
             card.add(label(symbol + "   " + prefs.MODES[mode], "title"))
             card.add(label(desc, "muted"))
@@ -219,6 +297,14 @@ class Studio(Gtk.ApplicationWindow):
             cards.add(b)
             self.presets[mode] = b
         page.add(cards)
+        self.profiles = {}
+        line = row(8, homogeneous=True)
+        for key, title in (("low","低配置 · 30 FPS"), ("high","高性能 · 60 FPS"), ("custom","跟随部署配置")):
+            b = button(title, lambda k=key: self.change(k))
+            self.profiles[key] = b
+            line.add(b)
+        page.add(line)
+        page.add(label("拖动与采样即时生效。串流参数在下次重启容器后生效。", "muted"))
         self.focus = label("")
         for title, desc, action, text in [
             ("专注桌面", "仅隐藏桌面图标，不移动文件。可从应用菜单重新打开工作台。", "focus", self.focus),
@@ -243,25 +329,223 @@ class Studio(Gtk.ApplicationWindow):
             else:
                 prefs.apply(action)
             self.refresh_controls()
-            self.note({"focus": "桌面图标已切换", "restore": "已还原桌面设置",
+            self.note({"low":"低配置 · 线框拖动 · 5 秒采样", "high":"高性能 · 实时拖动 · 2 秒采样",
+                       "custom":"已恢复部署参数", "focus": "桌面图标已切换", "restore": "已还原桌面设置",
                        "reload": "已重绘桌面"}.get(action, "已应用 · " + prefs.MODES.get(action, "")))
         except Exception as exc:
             self.note(str(exc), True)
 
     def refresh_controls(self):
-        mode = prefs.state().get("mode")
+        data = prefs.state()
+        mode = data.get("mode")
+        profile = data.get("performance", "custom")
+        self.interval = 5 if profile == "low" else 2
+        for key, widget in self.profiles.items():
+            ctx = widget.get_style_context()
+            (ctx.add_class if key == profile else ctx.remove_class)("selected")
         for name, widget in self.presets.items():
             ctx = widget.get_style_context()
             (ctx.add_class if name == mode else ctx.remove_class)("selected")
         self.focus.set_text("显示图标" if prefs.read(prefs.ICONS) == "0" else "隐藏图标")
 
+    def projects(self):
+        page = row(14, True)
+        page.add(label("项目空间", "title"))
+        self.paths = Gtk.ComboBoxText()
+        self.history = prefs.STATE / "projects.txt"
+        recent = self.history.read_text().splitlines() if self.history.is_file() else []
+        self.directories = list(dict.fromkeys(p for p in recent + ["/workspace/code", str(Path.home())]
+                                              if Path(p).is_absolute() and Path(p).is_dir()))[:10]
+        self.refresh_paths()
+        line = row()
+        fill(line, self.paths)
+        line.add(button("选择目录", self.choose_project, "primary"))
+        page.add(line)
+        page.add(label("在所选目录启动", "small"))
+        for pair in (("VS Code", "Codex", "Claude Code"), ("终端", "文件管理器", "复制路径")):
+            line = row(10, homogeneous=True)
+            for title in pair:
+                line.add(button(title, lambda t=title: self.project_action(t)))
+            page.add(line)
+        page.add(label("最近使用的 10 个目录保存在本机，不上传目录内容。", "muted"))
+        return page
+
+    def refresh_paths(self):
+        self.paths.remove_all()
+        for path in self.directories:
+            self.paths.append_text(path)
+        self.paths.set_active(0)
+
+    def choose_project(self):
+        dialog = Gtk.FileChooserDialog(title="选择项目", transient_for=self,
+                                       action=Gtk.FileChooserAction.SELECT_FOLDER)
+        dialog.add_buttons("取消", Gtk.ResponseType.CANCEL, "打开", Gtk.ResponseType.OK)
+        if dialog.run() == Gtk.ResponseType.OK:
+            self.remember(dialog.get_filename())
+        dialog.destroy()
+
+    def remember(self, path):
+        self.directories = list(dict.fromkeys([path] + self.directories))[:10]
+        self.refresh_paths()
+        try:
+            self.history.parent.mkdir(parents=True, exist_ok=True)
+            self.history.write_text("\n".join(self.directories))
+        except OSError as exc:
+            self.note(str(exc), True)
+
+    def project_action(self, title):
+        path = self.paths.get_active_text()
+        if not path or not Path(path).is_dir():
+            return self.note("目录已不存在", True)
+        if title == "复制路径":
+            Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(path, -1)
+            return self.note("已复制 · " + path)
+        cmd = ["xfce4-terminal", "--working-directory=" + path]
+        if title == "VS Code":
+            cmd = ["/usr/local/bin/code", "--new-window", path]
+        elif title == "文件管理器":
+            cmd = ["thunar", path]
+        elif title in ("Codex", "Claude Code"):
+            tool = "codex" if title == "Codex" else "claude"
+            exe = shutil.which(tool, path=str(Path.home()/".local/bin") + ":" + os.environ["PATH"])
+            if not exe and tool == "claude":
+                exe = "/usr/local/bin/box-claude-code"
+            if not exe:
+                return self.note("未找到 " + tool, True)
+            cmd += ["--execute", exe]
+        try:
+            subprocess.Popen(cmd, cwd=path)
+            self.note(title + " · " + path)
+            self.remember(path)
+        except OSError as exc:
+            self.note(str(exc), True)
+
+    def updates(self):
+        page = row(12, True)
+        page.add(label("更新中心", "title"))
+        self.versions = label("读取本机版本中…", "small")
+        self.versions.set_line_wrap(True)
+        page.add(self.versions)
+        self.jobs = []
+        self.busy = False
+        self.logfile = prefs.STATE / "updates.log"
+        for actions in [[("刷新版本", "versions"), ("检查开发工具", "check"), ("更新全部", "all")],
+                        [("更新 Codex", "codex"), ("更新 VS Code", "vscode"), ("Claude 与浏览器", "suite")],
+                        [("回退 Codex", "undo-codex"), ("回退 VS Code", "undo-vscode")]]:
+            line = row(10, homogeneous=True)
+            for title, key in actions:
+                b = button(title, lambda k=key: self.run_job(k), "primary" if key == "all" else "")
+                self.jobs.append(b)
+                line.add(b)
+            page.add(line)
+        self.progress = Gtk.ProgressBar()
+        page.add(self.progress)
+        scroll = styled(Gtk.ScrolledWindow(), "console")
+        scroll.set_min_content_height(148)
+        self.output = label(self.logfile.read_text(errors="replace")[-2500:] if self.logfile.exists()
+                            else "检查仅查询 Codex 和 VS Code。Claude 与浏览器使用原版组合更新脚本。")
+        self.output.set_selectable(True)
+        self.output.set_line_wrap(True)
+        self.output.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.output.set_valign(Gtk.Align.START)
+        scroll.add(self.output)
+        scroll.connect("size-allocate", lambda w, _: w.get_vadjustment().set_value(w.get_vadjustment().get_upper()))
+        fill(page, scroll)
+        self.connect("delete-event", self.guard_update)
+        return page
+
+    def guard_update(self, *_):
+        if self.busy:
+            self.note("任务进行中，请最小化工作台", True)
+        return self.busy
+
+    def run_job(self, key):
+        if self.busy:
+            return
+        if key not in ("check", "versions"):
+            target = {"undo-codex":"回退 Codex", "undo-vscode":"回退 VS Code", "suite":"Claude、Claude Code 和浏览器", "all":"全部工具",
+                      "codex":"Codex", "vscode":"VS Code"}[key]
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                        buttons=Gtk.ButtonsType.OK_CANCEL, text="确认执行：" + target + "？")
+            dialog.format_secondary_text("请先保存工作并关闭相关应用。更新完成后重新打开应用。")
+            ok = dialog.run() == Gtk.ResponseType.OK
+            dialog.destroy()
+            if not ok:
+                return
+        self.busy = True
+        for b in self.jobs:
+            b.set_sensitive(False)
+        self.note("正在读取版本…" if key == "versions" else "正在执行任务…")
+        GLib.timeout_add(140, self.pulse)
+        threading.Thread(target=self.worker, args=(key,), daemon=True).start()
+
+    def pulse(self):
+        if self.busy:
+            self.progress.pulse()
+        else:
+            self.progress.set_fraction(0)
+        return self.busy
+
+    def worker(self, key):
+        env = dict(os.environ, PATH=str(Path.home()/".local/bin") + ":/usr/local/bin:" + os.environ["PATH"])
+        failed = False
+        versions = []
+        text = datetime.now().strftime("%Y-%m-%d %H:%M") + "  " + key + "\n"
+        dev = "/usr/local/bin/box-dev-update"
+        suite = ["/usr/local/bin/box-update"]
+        jobs = {"undo-codex":[[dev,"codex","--rollback"]], "undo-vscode":[[dev,"vscode","--rollback"]],
+                "all":[[dev], suite], "suite":[suite], "check":[[dev,"--check"]],
+                "codex":[[dev,"codex"]], "vscode":[[dev,"vscode"]]}
+        try:
+            for cmd in jobs.get(key, []):
+                text += "› " + " ".join(cmd) + "\n"
+                GLib.idle_add(self.output.set_text, text[-2500:])
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, env=env, text=True, errors="replace") as proc:
+                    for line in proc.stdout:
+                        text = (text + line)[-12000:]
+                        GLib.idle_add(self.output.set_text, text[-2500:])
+                    code = proc.wait()
+                    failed |= code != 0
+                    text += f"退出码 {code}\n"
+            for name, cmd in [("VS Code", ["code","--version"]), ("Codex", ["codex","--version"]),
+                              ("Claude Code", ["claude","--version"]),
+                              ("Claude", ["dpkg-query","-W","-f=\u0024{Version}","claude-desktop"]),
+                              ("浏览器", [shutil.which("google-chrome-stable") or "chromium","--version"])]:
+                try:
+                    value = subprocess.check_output(cmd, env=env, stderr=subprocess.DEVNULL,
+                                                    text=True, timeout=8).splitlines()[0]
+                except (OSError, subprocess.SubprocessError, IndexError):
+                    value = "不可用"
+                versions.append(name + "  " + value)
+            if key != "versions":
+                self.logfile.parent.mkdir(parents=True, exist_ok=True)
+                old = self.logfile.read_text(errors="replace") if self.logfile.exists() else ""
+                self.logfile.write_text((old + text + "\n")[-48000:])
+        except Exception as exc:
+            text += str(exc)
+            failed = True
+        GLib.idle_add(self.finished, versions, text if key != "versions" or failed else "", failed)
+
+    def finished(self, versions, text, failed):
+        self.versions.set_text("    ·    ".join(versions[:3]) + "\n" + "    ·    ".join(versions[3:]))
+        if text:
+            self.output.set_text(text[-2500:])
+        self.busy = False
+        for b in self.jobs:
+            b.set_sensitive(True)
+        self.note("任务失败，可查看日志后重试" if failed else "任务结束，请查看版本及输出", failed)
+
     def page(self, index):
-        if index:
+        if index == 3:
+            self.run_job("versions")
+        if index == 1:
             self.refresh_controls()
         for i, b in enumerate(self.tabs):
             ctx = b.get_style_context()
             (ctx.add_class if i == index else ctx.remove_class)("active")
         self.stack.set_visible_child_name(str(index))
+        self.sync_sampler()
         self.scroll.get_vadjustment().set_value(0)
 
     def note(self, text, error=False):
@@ -272,9 +556,28 @@ class Studio(Gtk.ApplicationWindow):
 
     def launch(self, index):
         name, _, _, files = APPS[index]
+        # Only reuse top-level GUI apps, never redirect a terminal command.
+        classes = {"VS Code":"^Code$", "Chrome":"^(Google-chrome|Chromium)$", "Claude":"^Claude$"}
+        if name in classes and shutil.which("xdotool"):
+            try:
+                ids = subprocess.check_output(["xdotool","search","--onlyvisible","--class",classes[name]],
+                                              text=True, timeout=1).splitlines()
+                for wid in reversed(ids):
+                    if subprocess.call(["xdotool","windowactivate",wid], timeout=1) == 0:
+                        return self.note("切换到 · " + name)
+            except (OSError, subprocess.SubprocessError):
+                pass
         try:
             for item in files:
                 try:
+                    if item == "vscode":
+                        project = Path("/workspace/code")
+                        command = ["/usr/local/bin/code", "--new-window"]
+                        if project.is_dir():
+                            command.append(str(project))
+                        subprocess.Popen(command)
+                        self.note("已请求启动 · " + name)
+                        return
                     # A user's legacy codex.desktop may rely on PATH from a login shell.
                     if item == "codex":
                         desktop = Gio.DesktopAppInfo.new_from_filename(str(ASSETS / "codex.desktop"))
@@ -286,7 +589,7 @@ class Studio(Gtk.ApplicationWindow):
                     self.note("已请求启动 · " + name)
                     return
             self.note("未找到启动器 · " + name, True)
-        except (GLib.Error, TypeError) as exc:
+        except (GLib.Error, OSError, TypeError) as exc:
             self.note(f"{name} · {exc}", True)
 
     def open_dir(self, path):
@@ -310,6 +613,9 @@ class Studio(Gtk.ApplicationWindow):
         return False
 
     def update(self):
+        if self.stack.get_visible_child_name() != "0" or not self.get_mapped():
+            return True
+        self.traffic()
         now = datetime.now()
         self.clock.set_text(now.strftime("%H:%M"))
         self.date.set_text(f"{now.month} 月 {now.day} 日   星期{'一二三四五六日'[now.weekday()]}     /     " +

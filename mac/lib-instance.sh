@@ -256,7 +256,7 @@ desktop_ready() {
   fi
   [ "$(curl --noproxy '*' -s -m 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/")" = 200 ] || return 1
   labels="$(docker inspect -f '{{.Config.Labels}}' "$cid" 2>/dev/null)" || return 1
-  if [[ "$labels" == *io.goldcage.desktop:native-v1* ]]; then
+  if [[ "$labels" == *io.goldcage.desktop:native-v3* ]]; then
     docker exec "$cid" /usr/local/bin/box-ready --session 2>/dev/null
   else
     [ "${3:-}" != strict ] || return 1

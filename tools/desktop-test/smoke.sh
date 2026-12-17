@@ -59,9 +59,9 @@ click 653 204
 test "$(xfconf-query -c xfwm4 -p /general/box_resize)" = true
 click 402 200
 test "$(xfconf-query -c xsettings -p /Net/ThemeName)" = Greybird
-click 745 304
+click 745 357
 test "$(xfconf-query -c xfce4-desktop -p /desktop-icons/style)" = 0
-click 741 482
+click 741 518
 test "$(xfconf-query -c xfce4-panel -p /panels/panel-1/size)" = 26
 echo "PASS light, swift, focus and restore via UI"
 click 665 30
@@ -77,7 +77,7 @@ for i in {1..40}; do [[ -s "$HOME/codex-launched" ]] && break; sleep .1; done
 grep -qx /workspace/code "$HOME/codex-launched"
 echo "PASS key 5 Codex launcher probe in /workspace/code"
 xdotool windowactivate --sync "$id"
-click 95 465
+click 95 436
 timeout 5 xdotool search --sync --onlyvisible --class 'Thunar' |head -1
 echo "PASS open home directory"
 xdotool windowactivate --sync "$id" key Escape
