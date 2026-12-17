@@ -1,0 +1,199 @@
+"""XFCE session preferences. Capture only touched keys; never replace a channel."""
+from pathlib import Path
+import fcntl
+import json
+from gi.repository import Gio, GLib
+import native_desktop as native
+
+HOME = Path.home()
+STATE = HOME / ".local/state/goldcage-studio"
+PANEL = "xfce4-panel"
+HOTKEY = ("xfce4-keyboard-shortcuts", "/commands/custom/<Primary><Alt>g", "string")
+ICONS = ("xfce4-desktop", "/desktop-icons/style", "int")
+STUDIO = "/usr/local/bin/box-studio"
+MODES = {"dusk": "暮色", "day": "晨光", "swift": "轻量"}
+
+
+# Query the running session directly. No process per property, no parsing localized output.
+def xfconf(method, types, *params):
+    return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+        "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", method,
+        GLib.Variant(types, params), None, 0, 4000, None)
+
+
+def read(key):
+    channel, path, _ = key
+    try:
+        value = xfconf("GetProperty", "(ss)", channel, path).unpack()[0]
+    except GLib.Error as exc:
+        if Gio.DBusError.get_remote_error(exc) in ("org.xfce.Xfconf.Error.PropertyNotFound",
+                                                   "org.xfce.Xfconf.Error.ChannelNotFound"):
+            return None
+        raise
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value if isinstance(value, list) else str(value)
+
+
+def variant(kind, value):
+    if kind.endswith("[]"):
+        return GLib.Variant("av", [variant(kind[:-2], x) for x in value])
+    code, convert = {"string": ("s", str), "uint": ("u", int), "int": ("i", int),
+                     "double": ("d", float), "bool": ("b", lambda x: x == "true")}[kind]
+    return GLib.Variant(code, convert(value))
+
+
+def write(key, value):
+    channel, path, kind = key
+    if value is None:
+        xfconf("ResetProperty", "(ssb)", channel, path, False)
+    else:
+        xfconf("SetProperty", "(ssv)", channel, path, variant(kind, value))
+
+
+def settings(mode):
+    swift = mode == "swift"
+    dark = mode != "day"
+    result = {
+        ("xsettings", "/Net/ThemeName", "string"): "Greybird-dark" if dark else "Greybird",
+        ("xsettings", "/Gtk/EnableAnimations", "bool"): "false",
+        ("xsettings", "/Xft/Antialias", "int"): "1",
+        ("xsettings", "/Xft/Hinting", "int"): "1",
+        ("xsettings", "/Xft/HintStyle", "string"): "hintslight",
+        ("xsettings", "/Xft/RGBA", "string"): "none",
+        ("xfwm4", "/general/use_compositing", "bool"): "false",
+        ("xfwm4", "/general/box_resize", "bool"): "true",
+        ("xfwm4", "/general/box_move", "bool"): "true" if swift else "false",
+    }
+    if read((PANEL, "/panels/panel-1/size", "uint")) is not None:
+        result.update({
+            (PANEL, "/panels/dark-mode", "bool"): "true" if dark else "false",
+            (PANEL, "/panels/panel-1/size", "uint"): "30" if swift else "36",
+            (PANEL, "/panels/panel-1/icon-size", "uint"): "18" if swift else "22",
+        })
+    if read((PANEL, "/plugins/plugin-1", "string")) == "applicationsmenu":
+        result.update({
+            (PANEL, "/plugins/plugin-1/button-icon", "string"): "/usr/local/share/studio/studio.png",
+            (PANEL, "/plugins/plugin-1/button-title", "string"): "Applications",
+            (PANEL, "/plugins/plugin-1/show-button-title", "bool"): "true",
+        })
+    result.update(native.appearance(mode, read))
+    return result
+
+
+def state():
+    file = STATE / "state.json"
+    return json.loads(file.read_text()) if file.exists() else {"keys": {}}
+
+
+def apply(action):
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "settings.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = state()
+        keys = data["keys"]
+        changes, files = {}, {}
+        if action == "setup":
+            if data.get("native_version") == 1:
+                return
+            if not data.get("installed") and read(HOTKEY) is None:
+                changes[HOTKEY] = STUDIO
+            stock = (not data.get("installed") and
+                     read((PANEL, "/panels/panel-1/size", "uint")) == "26" and
+                     read(("xsettings", "/Net/ThemeName", "string")) == "Greybird-dark" and
+                     read((PANEL, "/plugins/plugin-1/button-icon", "string")) is None)
+            if stock or data.get("mode") in MODES:
+                mode = data.get("mode", "dusk")
+                # During migration, keep manual changes made since the last profile.
+                for key, val in settings(mode).items():
+                    record = keys.get("|".join(key))
+                    if record is None or read(key) == record["after"]:
+                        changes[key] = val
+                data["mode"] = mode
+            data["installed"] = True
+            data["native_version"] = 1
+        elif action in MODES:
+            changes = settings(action)
+            data["mode"] = action
+        elif action == "focus":
+            original = keys.get("|".join(ICONS), {}).get("before")
+            changes[ICONS] = (original if original != "0" else "2") if read(ICONS) == "0" else "0"
+        elif action in ("restore", "uninstall"):
+            # A user-rearranged dock is no longer ours to remove.
+            customized = any(read(k) != keys["|".join(k)]["after"]
+                             for k in (native.PANELS, native.PLUGINS) if "|".join(k) in keys)
+            for name, record in list(keys.items()):
+                key = tuple(name.split("|"))
+                if action == "restore" and key == HOTKEY:
+                    continue
+                if customized and key[0] == PANEL and (key == native.PANELS or
+                        key[1].startswith(("/panels/panel-2/", "/plugins/plugin-20", "/plugins/plugin-21"))):
+                    continue
+                if read(key) == record["after"]:
+                    changes[key] = record["before"]
+                del keys[name]
+            if not customized:
+                files = native.generated_files(data)
+                data.pop("native_files", None)
+            data.pop("mode", None)
+            if action == "uninstall":
+                data.pop("installed", None)
+                data.pop("native_version", None)
+        else:
+            raise ValueError(action)
+
+        if (action == "setup" or action in MODES) and data.get("mode"):
+            changes.update(native.shortcuts(read))
+            changes.update(native.terminal(read))
+            if not data.get("native_files"):
+                dock, files = native.dock(read)
+                changes.update(dock)
+                data["native_files"] = {str(f.relative_to(HOME)): native.digest(v.encode())
+                                        for f, v in files.items()}
+
+        undo, prior = {}, {}
+        try:
+            for path, text in files.items():
+                if text is None:
+                    if path == native.CSS:
+                        prior[path] = path.read_bytes()
+                        path.unlink()
+                    continue
+                else:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with path.open("x") as out:
+                        prior[path] = None
+                        out.write(text)
+                    if path.suffix == ".desktop":
+                        path.chmod(0o755)
+            for key, value in changes.items():
+                previous = read(key)
+                if previous == value:
+                    continue
+                name = "|".join(key)
+                if action not in ("restore", "uninstall"):
+                    if name not in keys or previous != keys[name]["after"]:
+                        keys[name] = {"before": previous}
+                    keys[name]["after"] = value
+                write(key, value)
+                undo[key] = previous
+            temp = STATE / "state.tmp"
+            temp.write_text(json.dumps(data, indent=2))
+            temp.replace(STATE / "state.json")
+        except Exception:
+            for key, previous in reversed(undo.items()):
+                write(key, previous)
+            for path, content in prior.items():
+                if content is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(content)
+            raise
+        if native.PANELS in undo:
+            native.refresh_panel()
+        if files and action in ("restore", "uninstall"):
+            # Avoid racing the old panel file monitors during removal.
+            import time
+            time.sleep(0.4)
+            for path in files:
+                path.unlink(missing_ok=True)

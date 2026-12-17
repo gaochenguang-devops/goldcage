@@ -1,0 +1,38 @@
+import os
+assert os.environ["HOME"].startswith("/tmp/tmp.") and os.environ["XDG_RUNTIME_DIR"] == os.environ["HOME"] + "/run"
+import sys
+sys.path.insert(0, "desktop/root/usr/local/share/studio")
+import studio_settings as s
+
+assert s.read(s.HOTKEY) is None
+baseline = {k: s.read(k) for k in [s.HOTKEY, s.ICONS, *s.settings("day")]}
+for a in ("setup", "setup", "day", "swift"):
+    s.apply(a)
+    assert s.read(s.HOTKEY) == s.STUDIO
+    for key, expected in s.settings("dusk" if a == "setup" else a).items():
+        assert s.read(key) == expected, (key, s.read(key), expected)
+    assert s.read(s.native.PANELS) == [1, 2]
+    assert s.read(s.native.PLUGINS)[0] == 201
+    assert s.read(("xfwm4", "/general/box_resize", "bool")) == "true"
+    assert s.read(("xsettings", "/Gtk/EnableAnimations", "bool")) == "false"
+    assert (s.native.PANEL_DIR / "launcher-207/gold-207.desktop").exists()
+    print(a, "ok")
+s.apply("focus")
+assert s.read(s.ICONS) == "0"
+s.apply("focus")
+assert s.read(s.ICONS) == baseline[s.ICONS]
+s.apply("restore")
+assert s.read(s.HOTKEY) == s.STUDIO
+assert s.read(s.native.PANELS) == [1]
+assert not s.native.CSS.exists()
+assert not (s.native.PANEL_DIR / "launcher-207/gold-207.desktop").exists()
+s.apply("uninstall")
+for key, before in baseline.items():
+    assert s.read(key) == before, (key, s.read(key), before)
+s.write(s.HOTKEY, "other")
+s.apply("setup")
+assert s.read(s.HOTKEY) == "other"
+s.write((s.PANEL, "/panels/panel-1/size", "uint"), "41")
+s.apply("restore")
+assert s.read((s.PANEL, "/panels/panel-1/size", "uint")) == "41"
+print("focus, restore, custom settings + shortcut conflict ok")

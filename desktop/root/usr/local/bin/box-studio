@@ -1,0 +1,338 @@
+#!/usr/bin/python3
+"""GoldCage Studio • a local, single-instance GTK3 launchpad for the XFCE session."""
+from datetime import datetime
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ASSETS = Path(__file__).resolve().parents[1] / "share/studio"
+sys.path.insert(0, str(ASSETS))
+sys.dont_write_bytecode = True
+import studio_settings as prefs
+
+if len(sys.argv) == 2 and sys.argv[1] in ("--setup", "--restore", "--uninstall"):
+    prefs.apply(sys.argv[1][2:])
+    sys.exit(0)
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+
+APPS = [
+    ("Claude", "对话", "sun", ["com.anthropic.Claude", "claude-desktop"]),
+    ("Claude Code", "代码助手", "code", ["claude-code"]),
+    ("Chrome", "浏览器", "globe", ["google-chrome", "com.google.Chrome", "chromium"]),
+    ("Terminal", "终端", "terminal", ["xfce4-terminal"]),
+    ("Codex", "OpenAI CLI", "codex", ["codex"]),
+]
+FOLDERS = [("主目录", Path.home()), ("代码", Path("/workspace/code")),
+           ("桌面", Path("/workspace/Desktop")), ("下载", Path("/workspace/Downloads"))]
+def styled(w, classes):
+    for name in classes.split():
+        w.get_style_context().add_class(name)
+    return w
+
+
+def label(text, classes="", x=0):
+    return styled(Gtk.Label(label=text, xalign=x), classes)
+
+
+def row(space=8, vertical=False, homogeneous=False):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
+                   spacing=space, homogeneous=homogeneous)
+
+
+def fill(box, child):
+    box.pack_start(child, True, True, 0)
+
+
+def button(content, callback, style=""):
+    b = styled(Gtk.Button(), style)
+    b.add(label(content, x=.5) if isinstance(content, str) else content)
+    b.connect("clicked", lambda _: callback())
+    return b
+
+
+def icon(name, size):
+    return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
+        str(ASSETS / (name + ".png")), size, size, True))
+
+
+class Resources:
+    """Measure cgroup v2 usage; never substitute host memory for an unavailable limit."""
+    last = None
+
+    @staticmethod
+    def read(file):
+        return (Path("/sys/fs/cgroup") / file).read_text().strip()
+
+    def cpu(self):
+        quota, period = self.read("cpu.max").split()
+        cores = len(os.sched_getaffinity(0))
+        if quota != "max":
+            cores = min(cores, int(quota) / int(period))
+        usage = dict(line.split() for line in self.read("cpu.stat").splitlines())
+        current = (time.monotonic(), int(usage["usage_usec"]))
+        previous, self.last = self.last, current
+        if previous is None:
+            return "采样中", 0
+        load = (current[1] - previous[1]) / ((current[0] - previous[0]) * 1e6 * cores)
+        return f"{min(load, 1):.1%}", load
+
+    def memory(self):
+        used = int(self.read("memory.current"))
+        limit = self.read("memory.max")
+        if limit == "max":
+            return f"{used / 2**30:.1f} GiB", 0
+        return f"{used / 2**30:.1f} / {int(limit) / 2**30:g} GiB", used / int(limit)
+
+    def disk(self):
+        total, used, free = shutil.disk_usage(Path.home())
+        return f"余 {free / 2**30:.1f} GiB", used / total
+
+
+class Studio(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="金丝笼 · 工作台")
+        self.set_name("studio")
+        self.set_icon_from_file(str(ASSETS / "studio.png"))
+        self.set_position(Gtk.WindowPosition.CENTER)
+        provider = Gtk.CssProvider()
+        provider.load_from_path(str(ASSETS / "studio.css"))
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, 800)
+        monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
+        area = monitor.get_workarea()
+        self.set_default_size(min(area.width - 36, 824), min(area.height - 60, 628))
+        self.connect("key-press-event", self.key)
+        base = row(0, True)
+        self.add(base)
+        bar = styled(row(10), "bar")
+        bar.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(ASSETS / "studio.png"), 32, 32, True)))
+        bar.add(label("GoldCage", "brand"))
+        fill(bar, label("STUDIO", "edition"))
+        self.tabs = [button(title, lambda i=i: self.page(i), "tab") for i, title in
+                     enumerate(["工作台", "桌面设置"])]
+        for b in self.tabs:
+            bar.add(b)
+        base.add(bar)
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.stack = Gtk.Stack()
+        self.stack.set_border_width(22)
+        self.stack.set_homogeneous(False)
+        self.scroll.add(self.stack)
+        fill(base, self.scroll)
+        self.stack.add_named(self.dashboard(), "0")
+        self.stack.add_named(self.options(), "1")
+        footer = styled(row(12), "status")
+        footer.add(label("●  XFCE", "normal"))
+        self.message = label("", "muted")
+        self.message.set_ellipsize(Pango.EllipsizeMode.END)
+        fill(footer, self.message)
+        self.display_info = label("", "muted")
+        footer.add(self.display_info)
+        base.add(footer)
+        self.shortcut = ("Ctrl + Alt + G   打开工作台" if prefs.read(prefs.HOTKEY) == prefs.STUDIO
+                         else f"按 1 – {len(APPS)} 快速启动")
+        self.note(self.shortcut)
+        self.show_all()
+        self.page(0)
+        self.update()
+        timer = GLib.timeout_add_seconds(2, self.update)
+        self.connect("destroy", lambda *_: GLib.source_remove(timer))
+
+    def dashboard(self):
+        page = row(15, True)
+        hero = styled(row(1, True), "hero")
+        hero.add(label("G O L D C A G E    /    金 丝 笼", "gold"))
+        self.clock = label("", "clock")
+        self.date = label("", "date")
+        hero.add(self.clock)
+        hero.add(self.date)
+        page.add(hero)
+        top = row()
+        fill(top, label("快速启动", "title"))
+        top.add(label(f"按 1 – {len(APPS)} 启动应用", "muted"))
+        page.add(top)
+        cards = row(12, homogeneous=True)
+        for i, (name, desc, symbol, _) in enumerate(APPS):
+            card = row(9, True)
+            line = row()
+            line.add(icon(symbol, 29))
+            fill(line, label(""))
+            num = label(str(i + 1), "key")
+            num.set_valign(Gtk.Align.START)
+            line.add(num)
+            card.add(line)
+            names = row(1, True)
+            names.add(label(name, "appname"))
+            names.add(label(desc, "muted"))
+            card.add(names)
+            cards.add(button(card, lambda index=i: self.launch(index), "app"))
+        page.add(cards)
+        page.add(label("常用目录", "title"))
+        folders = row(12, homogeneous=True)
+        for title, path in FOLDERS:
+            content = row()
+            content.add(icon("folder", 18))
+            fill(content, label(title))
+            b = button(content, lambda p=path: self.open_dir(p))
+            b.set_tooltip_text(str(path))
+            folders.add(b)
+        page.add(folders)
+        meters = styled(row(18, homogeneous=True), "meters")
+        res = Resources()
+        self.meters = []
+        for title, metric, style in [("CPU", res.cpu, ""), ("内存", res.memory, "mint"),
+                                     ("数据盘", res.disk, "lilac")]:
+            box = row(8, True)
+            names = row()
+            fill(names, label(title, "small"))
+            value = label("—", "value", 1)
+            names.add(value)
+            box.add(names)
+            meter = styled(Gtk.ProgressBar(), style)
+            box.add(meter)
+            meters.add(box)
+            self.meters.append((metric, value, meter))
+        page.add(meters)
+        return page
+
+    def options(self):
+        page = row(16, True)
+        page.add(label("桌面风格", "title"))
+        page.add(label("即时调整 XFCE 窗口与面板。工作台保持深色，原壁纸和图标位置不变。", "small"))
+        self.presets = {}
+        cards = row(12, homogeneous=True)
+        for mode, symbol, desc in [("dusk", "☾", "深色界面 · 36 px 面板"),
+                                   ("day", "☀", "浅色界面 · 36 px 面板"),
+                                   ("swift", "ϟ", "省动画 · 线框拖动 · 30 px")]:
+            card = row(8, True)
+            card.add(label(symbol + "   " + prefs.MODES[mode], "title"))
+            card.add(label(desc, "muted"))
+            b = button(card, lambda m=mode: self.change(m), "app")
+            cards.add(b)
+            self.presets[mode] = b
+        page.add(cards)
+        self.focus = label("")
+        for title, desc, action, text in [
+            ("专注桌面", "仅隐藏桌面图标，不移动文件。可从应用菜单重新打开工作台。", "focus", self.focus),
+            ("重绘桌面", "重新载入壁纸和图标，不退出文件管理器或重启桌面。", "reload", "立即重绘"),
+            ("还原设置", "撤销工作台管理的外观与图标设置，保留快捷键。", "restore", "恢复原样"),
+        ]:
+            line = styled(row(16), "meters")
+            col = row(4, True)
+            col.add(label(title, "appname"))
+            col.add(label(desc, "muted"))
+            fill(line, col)
+            b = button(text, lambda a=action: self.change(a))
+            b.set_valign(Gtk.Align.CENTER)
+            line.add(b)
+            page.add(line)
+        return page
+
+    def change(self, action):
+        try:
+            if action == "reload":
+                subprocess.run(["xfdesktop", "--reload"], check=True, timeout=4)
+            else:
+                prefs.apply(action)
+            self.refresh_controls()
+            self.note({"focus": "桌面图标已切换", "restore": "已还原桌面设置",
+                       "reload": "已重绘桌面"}.get(action, "已应用 · " + prefs.MODES.get(action, "")))
+        except Exception as exc:
+            self.note(str(exc), True)
+
+    def refresh_controls(self):
+        mode = prefs.state().get("mode")
+        for name, widget in self.presets.items():
+            ctx = widget.get_style_context()
+            (ctx.add_class if name == mode else ctx.remove_class)("selected")
+        self.focus.set_text("显示图标" if prefs.read(prefs.ICONS) == "0" else "隐藏图标")
+
+    def page(self, index):
+        if index:
+            self.refresh_controls()
+        for i, b in enumerate(self.tabs):
+            ctx = b.get_style_context()
+            (ctx.add_class if i == index else ctx.remove_class)("active")
+        self.stack.set_visible_child_name(str(index))
+        self.scroll.get_vadjustment().set_value(0)
+
+    def note(self, text, error=False):
+        self.message.set_text(text)
+        self.message.set_tooltip_text(text)
+        ctx = self.message.get_style_context()
+        (ctx.add_class if error else ctx.remove_class)("warning")
+
+    def launch(self, index):
+        name, _, _, files = APPS[index]
+        try:
+            for item in files:
+                try:
+                    # A user's legacy codex.desktop may rely on PATH from a login shell.
+                    if item == "codex":
+                        desktop = Gio.DesktopAppInfo.new_from_filename(str(ASSETS / "codex.desktop"))
+                    else:
+                        desktop = Gio.DesktopAppInfo.new(item + ".desktop")
+                except TypeError:  # No desktop entry for this distribution.
+                    continue
+                if desktop and desktop.launch([], self.get_display().get_app_launch_context()):
+                    self.note("已请求启动 · " + name)
+                    return
+            self.note("未找到启动器 · " + name, True)
+        except (GLib.Error, TypeError) as exc:
+            self.note(f"{name} · {exc}", True)
+
+    def open_dir(self, path):
+        try:
+            if not path.is_dir():
+                raise FileNotFoundError("目录不存在：" + str(path))
+            subprocess.Popen(["thunar", str(path)])
+            self.note(str(path))
+        except OSError as exc:
+            self.note(str(exc), True)
+
+    def key(self, _, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        if (Gdk.KEY_1 <= event.keyval < Gdk.KEY_1 + len(APPS) and
+                not (event.state & Gtk.accelerator_get_default_mod_mask()) and
+                self.stack.get_visible_child_name() == "0"):
+            self.launch(event.keyval - Gdk.KEY_1)
+            return True
+        return False
+
+    def update(self):
+        now = datetime.now()
+        self.clock.set_text(now.strftime("%H:%M"))
+        self.date.set_text(f"{now.month} 月 {now.day} 日   星期{'一二三四五六日'[now.weekday()]}     /     " +
+                           now.astimezone().tzname())
+        root = self.get_screen().get_root_window().get_geometry()
+        scale = self.get_scale_factor()
+        self.display_info.set_text(f"{root.width*scale} × {root.height*scale}    /    {scale}×")
+        for metric, label_, bar in self.meters:
+            try:
+                text, fraction = metric()
+            except (ValueError, IndexError, KeyError, OSError, ZeroDivisionError):
+                text, fraction = "不可用", 0
+            label_.set_text(text)
+            bar.set_fraction(max(0, min(1, fraction)))
+        return True
+
+
+def activate(app):
+    window = app.get_active_window() or Studio(app)
+    window.present()
+
+
+GLib.set_prgname("GoldCageStudio")
+application = Gtk.Application(application_id="org.goldcage.Studio")
+application.connect("activate", activate)
+sys.exit(application.run(sys.argv))

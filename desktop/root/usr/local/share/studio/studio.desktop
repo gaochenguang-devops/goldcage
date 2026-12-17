@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Studio
+Name[en]=Studio
+Comment=Launch apps, check resources and adjust the XFCE desktop
+Exec=/usr/local/bin/box-studio
+Icon=/usr/local/share/studio/studio.png
+Categories=Utility;
+Terminal=false
+StartupWMClass=GoldCageStudio

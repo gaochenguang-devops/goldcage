@@ -13,25 +13,6 @@ INSTANCES_DIR="instances"
 
 fail() { echo; echo "✗ $*"; [ -t 0 ] && { echo "按回车关闭"; read -r; }; exit 1; }
 
-# ---------- 署名声明 ----------
-# GoldCage 由 jidouqie 免费提供（抖音「吉豆茄」）。
-# 作者自用：.env 里 LICENSE_KEY 的 SHA-256 等于下面的值时不显示。其他人请保留署名。
-NOTICE_OWNER_SHA256=2f1792f6f93acdbae1c68d219296b179a6f3851d2bb3b49c6e14f055606a66d7
-# 作者自用：不显示署名声明，也不在桌面放图标
-is_author() {
-  local k
-  k="$(grep -E '^LICENSE_KEY=' .env 2>/dev/null | tail -n1 | cut -d= -f2-)"
-  [ -n "$k" ] && [ "$(printf %s "$k" | shasum -a 256 | cut -d' ' -f1)" = "$NOTICE_OWNER_SHA256" ]
-}
-show_notice() {
-  if is_author; then return 0; fi
-  echo
-  echo "────────────────────────────────────────────────────────────"
-  echo " GoldCage 金丝笼 · 免费、源码公开的 Claude 隔离桌面方案"
-  echo " 作者 jidouqie · 欢迎抖音关注「吉豆茄」"
-  echo " 源码：https://github.com/jidouqie/goldcage"
-  echo "────────────────────────────────────────────────────────────"
-}
 
 instance_list() {
   echo default
@@ -47,7 +28,17 @@ instance_use() {
   [ -f "$ENV_FILE" ] || { echo "找不到实例 $INSTANCE 的配置：$ENV_FILE"; return 1; }
 }
 
-dc() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"; }
+dc() {
+  local key
+  if inherit_defaults; then
+    for key in DESKTOP_PORT BOX_HOSTNAME DATA_VOLUME SINGBOX_CONFIG DATA_DIR PROXY_URL; do
+      grep -q "^${key}=" "$ENV_FILE" || { echo "$ENV_FILE 缺少独立配置 $key" >&2; return 1; }
+    done
+    docker compose -p "$PROJECT" --env-file .env --env-file "$ENV_FILE" "$@"
+  else
+    docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
+  fi
+}
 
 port_of() { ( instance_use "$1" >/dev/null 2>&1 && p="$(get_env DESKTOP_PORT)" && echo "${p:-3000}" ); }
 
@@ -122,26 +113,28 @@ port_in_use() {
 free_port() { local p=3100; while port_in_use "$p"; do p=$((p + 1)); done; echo "$p"; }
 
 new_instance() {
-  local name="$1" dir base_env base_sb port cur
+  local name="$1" dir base_sb port cur
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] || fail "实例名只能用小写字母、数字和连字符，最多 20 个字符：$name"
   [ "$name" != default ] || fail "default 是默认实例的名字，请换一个"
   dir="$INSTANCES_DIR/$name"
   [ ! -e "$dir" ] || fail "实例 $name 已经存在：$dir"
 
-  base_env=".env"; [ -f "$base_env" ] || base_env=".env.example"
+  [ -f .env ] || fail "请先配置默认实例"
   base_sb="proxy/sing-box.json"; [ -f "$base_sb" ] || base_sb="proxy/sing-box.json.example"
-  mkdir -p "$dir" || fail "无法创建 $dir"
-  cp "$base_env" "$dir/.env"
-  cp "$base_sb" "$dir/sing-box.json"
-  chmod 600 "$dir/.env"
-
-  instance_use "$name" || fail "实例配置创建失败"
   port="$(free_port)"
-  set_env DESKTOP_PORT "$port"
-  set_env BOX_HOSTNAME "$(gen_hostname)"
-  set_env DATA_VOLUME "desktop-${name}_config"
-  set_env SINGBOX_CONFIG "./$dir/sing-box.json"
-  set_env DATA_DIR ""      # 数据放在这套自己的 Docker 数据卷里
+  mkdir -p "$INSTANCES_DIR" && mkdir -m 700 "$dir" || fail "无法创建 $dir"
+  cp "$base_sb" "$dir/sing-box.json" && chmod 600 "$dir/sing-box.json" || fail "无法复制代理配置"
+  ( umask 077; cat > "$dir/.env" <<EOF
+INHERIT_DEFAULTS=1
+DESKTOP_PORT=$port
+BOX_HOSTNAME=$(gen_hostname)
+DATA_VOLUME=desktop-${name}_config
+SINGBOX_CONFIG=./$dir/sing-box.json
+DATA_DIR=
+PROXY_URL=
+EOF
+  ) || fail "无法写入实例配置"
+  instance_use "$name" || fail "实例配置创建失败"
 
   local cur_host def
   cur_host="$(sed -nE '/"outbounds"/,/\}/ s/.*"server": "([^"]*)".*/\1/p' "$dir/sing-box.json" | head -n1)"
@@ -252,14 +245,61 @@ open_desktop() {
   else open "http://127.0.0.1:$1"; fi
 }
 
+# Do not confuse another HTTP server with this instance.
+desktop_ready() {
+  local port="$1" expected="$2" cid labels
+  [ "$(dc port net 3000 2>/dev/null)" = "127.0.0.1:$port" ] || return 1
+  cid="$(dc ps -q desktop 2>/dev/null)" || return 1
+  [ -n "$cid" ] || return 1
+  if [ -n "$expected" ]; then
+    [ "$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null)" = "$expected" ] || return 1
+  fi
+  [ "$(curl --noproxy '*' -s -m 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/")" = 200 ] || return 1
+  labels="$(docker inspect -f '{{.Config.Labels}}' "$cid" 2>/dev/null)" || return 1
+  if [[ "$labels" == *io.goldcage.desktop:native-v1* ]]; then
+    docker exec "$cid" /usr/local/bin/box-ready --session 2>/dev/null
+  else
+    [ "${3:-}" != strict ] || return 1
+    docker exec "$cid" pgrep -x xfce4-session >/dev/null 2>&1 || return 1
+    echo "提示：旧版镜像，请备份后运行 mac/rebuild.command 升级原生桌面。"
+  fi
+}
+
+wait_desktop() {
+  local start=$SECONDS told=0
+  while [ $((SECONDS - start)) -lt 300 ]; do
+    desktop_ready "$1" "$2" "${3:-}" && return 0
+    if [ "$told" = 0 ] && [ $((SECONDS - start)) -ge 30 ]; then
+      echo "仍在等待桌面；首次安装 Claude Code 可能需要几分钟。"; told=1
+    fi
+    sleep 2
+  done
+  dc ps
+  dc exec -T desktop /usr/local/bin/box-ready --session || :
+  echo "自检超时：检查 $PROJECT 的 net、desktop 日志和端口 $1（分享日志前请脱敏）。" >&2
+  return 1
+}
+
+check_port() {
+  local port="$1"
+  case "$port" in ''|*[!0-9]*) fail "无效 DESKTOP_PORT：$port" ;; esac
+  [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail "无效 DESKTOP_PORT：$port"
+  if [ "$(dc port net 3000 2>/dev/null)" != "127.0.0.1:$port" ] &&
+     nc -z -w 1 127.0.0.1 "$port" >/dev/null 2>&1; then
+    if legacy_running && [ "$(docker compose -p claudebox --env-file "$ENV_FILE" port net 3000 2>/dev/null)" = "127.0.0.1:$port" ]; then return 0; fi
+    fail "端口 $port 已被其他程序占用，请修改 $ENV_FILE 中的 DESKTOP_PORT"
+  fi
+}
+
 start_instance() {
-  local port img t0 told
+  local port img
   instance_use "$1" || fail "没有这个实例：$1"
   port="$(get_env DESKTOP_PORT)"; port="${port:-3000}"
   echo
   echo "======== 实例 $INSTANCE ========"
   # 容器常驻后台：已经在运行就直接打开窗口
-  if curl -s -o /dev/null -m 2 "http://127.0.0.1:$port"; then
+  check_port "$port"
+  if desktop_ready "$port" ""; then
     echo "实例 $INSTANCE 已在运行，正在打开桌面..."
     open_desktop "$port"
     return 0
@@ -273,18 +313,11 @@ start_instance() {
     dc build || fail "镜像构建失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
   fi
   apply_dmi_override
-  docker volume create "$(get_env DATA_VOLUME)" >/dev/null 2>&1 || true
+  docker volume create "$(get_env DATA_VOLUME)" >/dev/null || fail "数据卷创建失败，请检查 Docker 存储空间和卷名"
   legacy_down
   dc up -d || fail "启动失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
   echo "等待桌面就绪..."
-  t0=$SECONDS; told=0
-  while [ $((SECONDS - t0)) -lt 300 ]; do
-    curl -s -o /dev/null -m 2 "http://127.0.0.1:$port" && break
-    sleep 2
-    if [ "$told" = 0 ] && [ $((SECONDS - t0)) -gt 30 ]; then
-      echo "（新数据卷第一次启动时，要在桌面里装好 Claude Code，网络慢时需要几分钟）"; told=1
-    fi
-  done
+  wait_desktop "$port" "" || fail "桌面尚未就绪，未打开浏览器"
   open_desktop "$port"
   echo "实例 $INSTANCE 已启动：http://127.0.0.1:$port"
 }
@@ -292,7 +325,7 @@ start_instance() {
 # ---------- 桌面图标 ----------
 # 第一次启动成功后，在桌面放一个「GoldCage 金丝笼」小程序，双击直接用 Chrome 的独立窗口打开桌面网页
 # （Docker Desktop 开机自启、容器常驻后台，所以不经过脚本）。端口变了会自动更新；
-# 用户自己删掉后不再放回（默认实例的 .env 里记 DESKTOP_SHORTCUT=1）；作者自用时不放。
+# 用户自己删掉后不再放回（默认实例的 .env 里记 DESKTOP_SHORTCUT=1）。
 # shellcheck disable=SC2016  # 生成的小程序里 $URL 要原样保留
 desktop_app_script() {
   printf '%s\n' '#!/bin/bash' \
@@ -305,7 +338,6 @@ desktop_app_script() {
 ensure_desktop_app() {
   local app="$HOME/Desktop/GoldCage 金丝笼.app" exe port want img saved="$ENV_FILE" isnew=1
   [ -d "$HOME/Desktop" ] || return 0
-  if is_author; then return 0; fi
   exe="$app/Contents/MacOS/GoldCage"
   ENV_FILE=.env
   port="$(get_env DESKTOP_PORT)"

@@ -1,0 +1,64 @@
+#!/usr/bin/python3
+"""Offline image validation and fast, read-only XFCE readiness checks."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+
+BIN = Path(__file__).resolve().parent
+ASSETS = BIN.parent / 'share/studio'
+sys.dont_write_bytecode = True
+
+
+def require(ok, detail):
+    if not ok:
+        sys.exit('box-ready: ' + str(detail))
+
+
+def image():
+    for tool in ('curl', 'gio', 'xfce4-appfinder', 'xfce4-terminal', 'xfce4-panel',
+                 'xfwm4', 'xfconf-query', 'xfdesktop', 'xev', 'xwininfo', 'xrandr',
+                 'xmodmap', 'pgrep', 'thunar', 'flock', 'stdbuf', 'timeout'):
+        require(shutil.which(tool), 'missing command: ' + tool)
+    for name in ('box-launchers', 'box-codex', 'box-studio', 'desktop-resize-watch'):
+        file = BIN / name
+        require(os.access(file, os.X_OK), file)
+        if name == 'box-studio':
+            compile(file.read_text(), str(file), 'exec')
+        else:
+            subprocess.run(['bash', '-n', str(file)], check=True)
+    import gi
+    gi.require_version('Gtk', '3.0')
+    gi.require_version('GdkPixbuf', '2.0')
+    from gi.repository import GdkPixbuf, Gtk, Gio
+    sys.path.insert(0, str(ASSETS))
+    import native_desktop, studio_settings
+    for item in ('studio.desktop', 'codex.desktop', 'panel.css', 'studio.css'):
+        require((ASSETS / item).stat().st_size, item)
+    icons = 'studio code codex terminal sun globe folder dock/code dock/codex dock/files dock/web dock/terminal dock/search dock/duet dock/workspace'
+    for icon in icons.split():
+        GdkPixbuf.Pixbuf.new_from_file(str(ASSETS / (icon + '.png')))
+    print('GoldCage native-v1: GTK, XFCE, Studio, Codex launcher and icons OK')
+
+
+def session():
+    require(os.getenv('GTK_IM_MODULE') == 'keysync', 'keysync')
+    for name in ('xfce4-session', 'xfdesktop', 'xfce4-panel', 'xfwm4'):
+        require(subprocess.call(['pgrep', '-x', name], stdout=subprocess.DEVNULL) == 0, name)
+    home = Path('/config')
+    for name in ('.config/autostart/studio-setup.desktop',
+                 '.local/share/applications/goldcage-studio.desktop',
+                 '.local/share/applications/codex.desktop'):
+        require((home / name).is_file(), name)
+    for name in ('box-studio', 'box-codex'):
+        require(os.access(BIN / name, os.X_OK), name)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['--image']:
+        image()
+    elif sys.argv[1:] == ['--session']:
+        session()
+    else:
+        sys.exit('usage: box-ready --image | --session')

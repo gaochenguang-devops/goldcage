@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Codex
+Comment=OpenAI Codex CLI
+Exec=xfce4-terminal --title=Codex --execute /usr/local/bin/box-codex
+Icon=/usr/local/share/studio/dock/codex.png
+Terminal=false
+Categories=Development;

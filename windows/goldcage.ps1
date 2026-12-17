@@ -169,14 +169,6 @@ function Get-Browser {
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 }
 
-# 作者自用（.env 里 LICENSE_KEY 的 SHA-256 对得上）：不显示署名声明，也不在桌面放图标
-function Test-AuthorMode {
-    $k = Get-EnvValue 'LICENSE_KEY'
-    if (-not $k) { return $false }
-    $kh = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($k)) | ForEach-Object { $_.ToString('x2') })
-    return ($kh -eq '2f1792f6f93acdbae1c68d219296b179a6f3851d2bb3b49c6e14f055606a66d7')
-}
-
 # 和 Mac 版一样用独立的应用窗口打开，并且最大化（桌面分辨率跟着窗口走）：优先 Chrome，其次 Edge（Windows 10/11 自带），都没有时用默认浏览器
 function Open-Desktop([string]$url) {
     $browser = Get-Browser
@@ -188,10 +180,9 @@ function Open-Desktop([string]$url) {
 
 # 桌面图标「GoldCage 金丝笼」：第一次启动成功后放一个，双击直接用浏览器的独立窗口打开桌面网页
 # （Docker Desktop 开机自启、容器常驻后台，所以不经过脚本）。项目搬家、端口或浏览器变了会自动更新；
-# 用户自己删掉后不再放回（.env 里记 DESKTOP_SHORTCUT=1）；作者自用时不放
+# 用户自己删掉后不再放回（.env 里记 DESKTOP_SHORTCUT=1）
 function Update-DesktopShortcut([string]$url) {
     try {
-        if (Test-AuthorMode) { return }
         $browser = Get-Browser
         if (-not $browser) { return }
         $desk = [Environment]::GetFolderPath('Desktop')
@@ -250,60 +241,207 @@ function Ensure-Identity {
         if ($LASTEXITCODE -eq 0) { $vol = 'claudebox-home' } else { $vol = 'desktop_config' }
         Set-EnvValue 'DATA_VOLUME' $vol
     }
-    docker volume create $vol *> $null
+    if (-not (Get-EnvValue 'DATA_DIR')) {
+        docker volume create $vol | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "无法创建数据卷 $vol，请检查卷名和存储空间" }
+    }
+}
+
+# ---------- 就绪检查 ----------
+function Test-DesktopReady([int]$Port, [string]$Expected = '', [bool]$Strict = $false) {
+    $binding = docker compose port net 3000 2>$null
+    if ($LASTEXITCODE -ne 0 -or $binding -ne "127.0.0.1:$Port") { return $false }
+    $cid = docker compose ps -q desktop 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $cid) { return $false }
+    if ($Expected) {
+        $actual = docker inspect -f '{{.Image}}' $cid 2>$null
+        if ($LASTEXITCODE -ne 0 -or $actual -ne $Expected) { return $false }
+    }
+    try {
+        $web = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop "http://127.0.0.1:$Port/"
+        if ($web.StatusCode -ne 200) { return $false }
+    } catch { return $false }
+    $labels = docker inspect -f '{{.Config.Labels}}' $cid 2>$null
+    if ($LASTEXITCODE -ne 0) { return $false }
+    if ($labels -like '*io.goldcage.desktop:native-v1*') {
+        docker exec $cid /usr/local/bin/box-ready --session *> $null
+        return ($LASTEXITCODE -eq 0)
+    }
+    if ($Strict) { return $false }
+    docker exec $cid pgrep -x xfce4-session *> $null
+    if ($LASTEXITCODE -ne 0) { return $false }
+    Write-Warning "旧版镜像：请备份后运行 windows\rebuild.bat 升级原生桌面。"
+    return $true
+}
+
+function Wait-Desktop([int]$Port, [string]$Expected, [bool]$Strict, [int]$Seconds = 300) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $Seconds) {
+        if (Test-DesktopReady $Port $Expected $Strict) { return }
+        Start-Sleep -Seconds 2
+    }
+    docker compose ps | Out-Host
+    docker compose exec -T desktop /usr/local/bin/box-ready --session | Out-Host
+    throw "桌面自检超时。请检查端口 $Port，运行 docker compose logs --tail=80 net desktop（分享前请脱敏）。"
+}
+
+function Assert-DesktopPort([int]$Port) {
+    if ($Port -lt 1 -or $Port -gt 65535) { throw 'DESKTOP_PORT 应为 1 到 65535' }
+    if ((docker compose port net 3000 2>$null) -eq "127.0.0.1:$Port") { return }
+    $client = New-Object Net.Sockets.TcpClient
+    try {
+        try { $busy = $client.ConnectAsync('127.0.0.1', $Port).Wait(1000) -and $client.Connected }
+        catch { $busy = $false }
+    } finally { $client.Close() }
+    if ($busy -and (docker compose -p claudebox port net 3000 2>$null) -ne "127.0.0.1:$Port") {
+        throw "端口 $Port 已被其他程序占用，请检查 DESKTOP_PORT"
+    }
+}
+
+function Backup-Desktop([string]$Image, [string]$DataDir, [string]$Volume) {
+    $folder = Join-Path $HOME 'goldcage-backups'
+    if ($DataDir) {
+        $source = (Resolve-Path -LiteralPath $DataDir -ErrorAction Stop).ProviderPath
+        $prefix = $source.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+        if (($folder + [IO.Path]::DirectorySeparatorChar).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw '备份目录在 DATA_DIR 内，请先将备份目标改到数据目录以外'
+        }
+        $mount = "type=bind,source=$source,target=/src,readonly"
+    } else {
+        docker volume inspect $Volume *> $null
+        if ($LASTEXITCODE -ne 0) { throw "找不到数据卷 $Volume" }
+        $mount = "type=volume,source=$Volume,target=/src,readonly"
+    }
+    New-Item -ItemType Directory -Force -Path $folder -ErrorAction Stop | Out-Null
+    $name = 'desktop-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.tar.gz'
+    $partial = Join-Path $folder ($name + '.partial')
+    $dest = Join-Path $folder $name
+    Write-Host "只读备份 /config 到 $dest（含登录凭据，请妥善保管）"
+    docker run --rm --network none --entrypoint tar --mount $mount -v "$($folder):/bak" $Image czf "/bak/$name.partial" -C /src .
+    if ($LASTEXITCODE -ne 0) { throw '备份失败，请检查磁盘空间和目录权限' }
+    docker run --rm --network none --entrypoint tar -v "$($folder):/bak:ro" $Image tzf "/bak/$name.partial" >$null
+    if ($LASTEXITCODE -ne 0) { throw '备份校验失败' }
+    Move-Item -LiteralPath $partial -Destination $dest -ErrorAction Stop
+    Write-Host "已验证备份：$dest"
+}
+
+function Rebuild-Desktop([string]$Image, [int]$Port, [string]$DataDir) {
+    $cid = docker compose ps -a -q desktop
+    if ($LASTEXITCODE -ne 0) { throw '无法确认旧容器状态' }
+    $old = $null
+    $saved = 'goldcage-recovery:windows-' + (Get-Date -Format 'yyyyMMddHHmmssfff')
+    if ($cid) {
+        # Reject data-source changes before building or stopping anything.
+        $mounts = docker inspect -f '{{json .Mounts}}' $cid
+        if ($LASTEXITCODE -ne 0) { throw '无法读取原容器挂载' }
+        $config = @($mounts | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.Destination -eq '/config' })
+        if ($config.Count -ne 1) { throw '未找到唯一的 /config 挂载' }
+        if ($DataDir) {
+            $source = (Clean-Path $config[0].Source) -replace '^/(run/desktop/mnt/host|host_mnt|mnt/host|mnt)/([a-zA-Z])/', '$2:/'
+            if ($config[0].Type -ne 'bind' -or $source -ne (Clean-Path $DataDir)) {
+                throw '当前 /config 与 DATA_DIR 不一致，请先核对数据目录，未停止原容器。'
+            }
+        } elseif ($config[0].Type -ne 'volume' -or $config[0].Name -ne (Get-EnvValue 'DATA_VOLUME')) {
+            throw '当前 /config 与 DATA_VOLUME 不一致，请核对数据卷。'
+        }
+        $old = docker inspect -f '{{.Image}}' $cid
+        if ($LASTEXITCODE -ne 0 -or -not $old) { throw '无法读取原容器镜像' }
+        $running = docker inspect -f '{{.State.Running}}' $cid
+        if ($LASTEXITCODE -ne 0) { throw '无法确认原容器是否运行' }
+        docker tag $old $saved
+        if ($LASTEXITCODE -ne 0) { throw '保留旧镜像失败，已中止' }
+        Write-Host "回滚镜像：$saved"
+    }
+    $phase = 'build'
+    try {
+        docker compose build --pull desktop
+        if ($LASTEXITCODE -ne 0) { throw '构建失败，未停止原容器' }
+        $new = docker image inspect -f '{{.Id}}' $Image
+        if ($LASTEXITCODE -ne 0 -or -not $new) { throw '无法读取新镜像 ID' }
+        docker run --rm --network none --entrypoint /usr/local/bin/box-ready $new --image
+        if ($LASTEXITCODE -ne 0) { throw '新版桌面组件校验失败，未停止原容器' }
+        if ($cid -and $running -eq 'true') {
+            docker compose stop desktop
+            if ($LASTEXITCODE -ne 0) { throw '旧容器停止失败，已中止' }
+        }
+        $phase = 'backup'
+        Backup-Desktop $new $DataDir (Get-EnvValue 'DATA_VOLUME')
+        $phase = 'switch'
+        docker compose up -d --no-build
+        if ($LASTEXITCODE -ne 0) { throw '新版桌面启动失败' }
+        Wait-Desktop $Port $new $true
+    } catch {
+        $why = $_.Exception.Message
+        if (-not $old) { throw "$why；没有可回滚的旧容器镜像。" }
+        docker tag $saved $Image
+        if ($LASTEXITCODE -ne 0) { throw "$why；无法恢复标签，请保留 $saved 手动处理。" }
+        if ($phase -eq 'switch') {
+            docker compose up -d --no-build
+            if ($LASTEXITCODE -ne 0) { throw "$why；旧镜像启动失败：$saved" }
+        } elseif ($phase -eq 'backup' -and $running -eq 'true') {
+            docker compose start desktop
+            if ($LASTEXITCODE -ne 0) { throw "$why；原容器启动失败。" }
+        } else { throw $why }
+        try { Wait-Desktop $Port $old $false }
+        catch { throw "$why；旧镜像也未通过自检。请保留 $saved 和备份手动检查。" }
+        throw "$why；已验证原桌面恢复，未自动覆盖用户数据。"
+    }
 }
 
 # ---------- 启动 ----------
 function Start-Box {
-    Setup-Dirs $false
+    Ensure-Docker
+    $port = Get-EnvValue 'DESKTOP_PORT'; if (-not $port) { $port = '3000' }
+    $url = "http://127.0.0.1:$port"
+    Assert-DesktopPort $port
+    if ($Action -eq 'start' -and (Test-DesktopReady $port)) {
+        Open-Desktop $url
+        Update-DesktopShortcut $url
+        return
+    }
+    if ($Action -eq 'rebuild') {
+        $existing = Get-EnvValue 'DATA_DIR'
+        if ($existing -and -not (Test-Path -LiteralPath $existing -PathType Container)) {
+            throw 'DATA_DIR 不存在，请先检查路径或外接磁盘'
+        }
+    } else { Setup-Dirs $false }
     $d = Get-EnvValue 'DATA_DIR'
     Write-Host ""
     if ($d) { Write-Host "数据目录：$d" } else { Write-Host "数据目录：（Docker 内部存储）" }
 
-    Ensure-Docker
     Ensure-Identity
     # 平时直接用本机已有的镜像启动，不检查更新（更新镜像请双击 windows\rebuild.bat）；只有第一次没有镜像时才构建
     $img = Get-EnvValue 'DESKTOP_IMAGE'; if (-not $img) { $img = 'goldcage-desktop:latest' }
     docker image inspect $img *> $null
-    if ($LASTEXITCODE -ne 0) {
+    if ($Action -ne 'rebuild' -and $LASTEXITCODE -ne 0) {
         Write-Host "第一次运行要下载并构建桌面镜像（约 6 GB），通常需要 10–30 分钟，请不要关闭这个窗口。" -ForegroundColor Yellow
         docker compose build
         if ($LASTEXITCODE -ne 0) { Fail "镜像构建失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈" }
     }
 
-    # Docker 虚拟机里有 DMI 硬件信息时，启用伪造覆盖层
-    Remove-Item -LiteralPath (Join-Path $Root 'compose.override.yaml') -ErrorAction SilentlyContinue
-    docker compose run --rm --no-deps -T --entrypoint test desktop -d /sys/devices/virtual/dmi/id *> $null
-    if ($LASTEXITCODE -eq 0) { Copy-Item (Join-Path $Root 'compose.dmi.yaml') (Join-Path $Root 'compose.override.yaml') -Force }
-
-    # 项目改名前（ClaudeBox）的旧容器属于 compose 项目 claudebox：先移除，否则会抢同一个端口（数据卷保留）
-    $legacy = docker ps -aq --filter label=com.docker.compose.project=claudebox
-    if ($legacy) { docker compose -p claudebox down *> $null }
-
-    docker compose up -d
-    if ($LASTEXITCODE -ne 0) { Fail "启动失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈" }
-
-    $port = Get-EnvValue 'DESKTOP_PORT'; if (-not $port) { $port = '3000' }
-    $url = "http://127.0.0.1:$port"
-    Write-Host "等待桌面就绪..."
-    $t0 = Get-Date; $told = $false
-    while (((Get-Date) - $t0).TotalMinutes -lt 5) {
-        try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $url | Out-Null; break } catch { Start-Sleep -Seconds 2 }
-        if (-not $told -and ((Get-Date) - $t0).TotalSeconds -gt 30) {
-            Write-Host "（新数据卷第一次启动时，要在桌面里装好 Claude Code，网络慢时需要几分钟）" -ForegroundColor DarkGray
-            $told = $true
+    if ($Action -eq 'rebuild') {
+        if (docker ps -aq --filter label=com.docker.compose.project=claudebox) {
+            throw '请先用 start.bat 完成旧项目迁移，再重建。'
         }
+        Rebuild-Desktop $img $port $d
+    } else {
+        # Docker 虚拟机里有 DMI 硬件信息时，启用伪造覆盖层
+        Remove-Item -LiteralPath (Join-Path $Root 'compose.override.yaml') -ErrorAction SilentlyContinue
+        docker compose run --rm --no-deps -T --entrypoint test desktop -d /sys/devices/virtual/dmi/id *> $null
+        if ($LASTEXITCODE -eq 0) { Copy-Item (Join-Path $Root 'compose.dmi.yaml') (Join-Path $Root 'compose.override.yaml') -Force }
+
+        # 项目改名前（ClaudeBox）的旧容器属于 compose 项目 claudebox：先移除，否则会抢同一个端口（数据卷保留）
+        $legacy = docker ps -aq --filter label=com.docker.compose.project=claudebox
+        if ($legacy) { docker compose -p claudebox down *> $null }
+
+        docker compose up -d
+        if ($LASTEXITCODE -ne 0) { throw '启动失败，请检查 docker compose ps 和端口映射' }
+        Write-Host "等待桌面就绪..."
+        Wait-Desktop $port '' $false
     }
     Open-Desktop $url
     Write-Host "GoldCage 已启动：$url（建议用 Chrome 或 Edge 打开，剪贴板才能双向使用）" -ForegroundColor Green
     Update-DesktopShortcut $url
-    # 署名声明：GoldCage 由 jidouqie 免费提供（抖音「吉豆茄」）；作者自用（LICENSE_KEY 哈希匹配）时不显示
-    if (-not (Test-AuthorMode)) {
-        Write-Host ""
-        Write-Host " GoldCage 金丝笼 · 免费、源码公开的 Claude 隔离桌面方案" -ForegroundColor Yellow
-        Write-Host " 作者 jidouqie · 欢迎抖音关注「吉豆茄」" -ForegroundColor Yellow
-        Write-Host " 源码：https://github.com/jidouqie/goldcage" -ForegroundColor Yellow
-    }
     Start-Sleep -Seconds 5
 }
 
@@ -365,28 +503,6 @@ if (-not (Test-Path -LiteralPath $SingBox) -and (Test-Path -LiteralPath $SingBox
 }
 if (-not (Test-Path -LiteralPath $EnvFile)) { Fail "找不到 .env 配置文件，也没有 .env.example 模板，请确认项目文件完整" }
 
-# 容器常驻后台：已经在运行就直接打开窗口，没运行才走完整的启动
-if ($Action -eq 'start') {
-    $port = Get-EnvValue 'DESKTOP_PORT'; if (-not $port) { $port = '3000' }
-    $url = "http://127.0.0.1:$port"
-    $up = $false
-    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $url | Out-Null; $up = $true } catch { }
-    if ($up) {
-        Write-Host "GoldCage 已在运行，正在打开桌面..."
-        Open-Desktop $url
-        Update-DesktopShortcut $url
-        exit 0
-    }
-}
-if ($Action -eq 'rebuild') {
-    Ensure-Docker
-    Ensure-Identity
-    Write-Host "正在更新镜像：下载最新的基础镜像并重新构建，通常需要几分钟，请不要关闭这个窗口。" -ForegroundColor Yellow
-    docker compose pull --ignore-buildable
-    docker compose build --pull
-    if ($LASTEXITCODE -ne 0) { Fail "镜像构建失败，原来的容器没有动。请根据上面的报错排查，或附上这段输出到项目 Issue 反馈" }
-    Write-Host "镜像已更新，正在用新镜像重启（登录状态在数据卷里，不会丢）..." -ForegroundColor Green
-}
 if ($Action -eq 'config') {
     Setup-Dirs $true
     Write-Host ""
@@ -395,4 +511,4 @@ if ($Action -eq 'config') {
     if ($yn -match '^[nN]') { exit 0 }
     docker compose down *> $null
 }
-Start-Box
+try { Start-Box } catch { Fail $_.Exception.Message }

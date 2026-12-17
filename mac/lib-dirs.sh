@@ -6,7 +6,16 @@
 
 ENV_FILE="${ENV_FILE:-.env}"   # 当前实例的配置文件，由 lib-instance.sh 切换
 
-get_env() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n1 | cut -d= -f2-; }
+inherit_defaults() { [ "$ENV_FILE" != .env ] && grep -qx 'INHERIT_DEFAULTS=1' "$ENV_FILE"; }
+
+get_env() {
+  local file="$ENV_FILE"
+  case "$1" in
+    DESKTOP_IMAGE|MEM_LIMIT|BOX_SCALE|UI_TITLE|SKILLS_DIR|DESKTOP_DIR|DOWNLOADS_DIR|CODE_DIR|SELKIES_*)
+      if inherit_defaults && ! grep -q "^$1=" "$file"; then file=.env; fi ;;
+  esac
+  grep -E "^$1=" "$file" 2>/dev/null | tail -n1 | cut -d= -f2-
+}
 
 set_env() {
   local tmp; tmp="$(mktemp)"

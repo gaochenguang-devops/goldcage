@@ -5,7 +5,7 @@
 <h1 align="center">GoldCage · 金丝笼</h1>
 
 <p align="center">
-  <b>给 Claude 一只金丝笼。</b>在 Docker 里运行的隔离 Linux 桌面，预装 Claude 桌面版、Claude Code 和 Chrome。<br>
+  <b>给 Claude 一只金丝笼。</b>在 Docker 里运行的隔离 Linux 桌面，内置 Claude 桌面版和浏览器，支持 Claude Code 与 Codex CLI。<br>
   全部流量经宿主机代理，代理一断就断网；每台安装身份随机；一台电脑可以多开。
 </p>
 
@@ -18,6 +18,8 @@
 
 <p align="center">
   <a href="#快速部署">快速开始</a> ·
+  <a href="docs/deployment.md">部署与升级</a> ·
+  <a href="docs/studio.md">原生桌面与 Studio</a> ·
   <a href="docs/architecture.md">技术架构</a> ·
   <a href="#一机多开多个账号">一机多开</a> ·
   <a href="docs/architecture.md#10-安全模型与已知限制">已知限制</a> ·
@@ -25,11 +27,11 @@
 </p>
 
 > [!IMPORTANT]
-> **本方案免费、源码公开。** 作者 **jidouqie**，欢迎抖音关注 **「吉豆茄」**。
+> **本方案免费、源码公开。**
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>开箱即用</b><br>Claude 桌面版、Claude Code、Chrome 和 Claude in Chrome 插件全部预装，桌面上一键升级。</td>
+<td width="33%" valign="top"><b>开箱即用</b><br>内置 XFCE 双面板与 Studio。Claude Code 在首次启动时安装，Codex CLI 按需安装。</td>
 <td width="33%" valign="top"><b>只走代理</b><br>sing-box TUN 接管全部流量和 DNS，没有直连出口；代理断开就断网，不会退回直连暴露真实 IP。</td>
 <td width="33%" valign="top"><b>环境统一</b><br>洛杉矶时区、美区英文环境，Chrome 锁定英文；容器里看不到真机的 Wi‑Fi、蓝牙和硬件信息。</td>
 </tr>
@@ -53,13 +55,23 @@
 | **算力与硬件性能** | 受限于虚拟化层，编译、渲染、本地工具严重缩水 | 通过内置 `hostrun` + 目录映射（`/workspace/*`、`/skills`），重活直接交给物理机 100% 满血跑 |
 | **网络与 DNS 防泄漏** | 依赖手工设代理，易遗漏裸 TCP/UDP/DNS 或分流直连 | 独立 `sing-box` TUN 透明网关接管全流量与远端 DoH，无明文代理变量，**宿主机断代理自动硬断流（Kill-Switch）** |
 | **环境纯净度** | 容易残留中文输入法、浏览器同步中文、错误时区 | 锁死 `America/Los_Angeles` / `en_US.UTF-8`、无输入法进程、Chrome 策略锁纯英文并禁偏好同步、无真机 DMI/MAC/WiFi/蓝牙、每台独立随机的主机名、硬件身份和 `machine-id` |
-| **开箱即用与维护** | 手工装桌面版、CLI、插件，升级繁琐 | 预装 Claude Desktop + Claude Code + Claude Duet + Chrome 官方插件，一键 `Update Claude` 全家桶同步升级 |
+| **应用与维护** | 手工设置启动器和升级 | 提供原生快捷栏、Studio 与 CLI 入口；应用更新和桌面重建分开操作 |
+
+## 原生桌面
+
+![XFCE 桌面实拍：顶部任务栏、左侧桌面图标和底部快捷栏](docs/assets/native-desktop.png)
+
+默认布局使用 XFCE 自带的双面板。鼠标移到底边中央可唤出快捷栏，直接打开文件管理器、浏览器、终端、Claude 或 Codex，不必常驻工作台。`Super + 方向键` 分屏，`Ctrl + Alt + K` 搜索应用，`Ctrl + Alt + E` 打开代码目录。
+
+**第一次使用**请看[部署指南](docs/deployment.md#首次部署)；**已经安装旧版**请看[原地升级](docs/deployment.md#升级已有实例)。只想调整桌面和画质？看[Studio 使用说明](docs/studio.md)。
 
 ## 特性一览
 
+- **Studio 与 Codex CLI**：`Ctrl + Alt + G` 打开工作台，首页按 `5` 启动 Codex CLI。优先使用已有 CLI，缺失时经确认再安装。`Update Claude` 不更新 Codex。
+
 - **开箱即用的 Claude 全家桶**
   - **Claude Desktop**：官方 Linux 桌面端（支持 `arm64` / `amd64`）
-  - **Claude Code CLI**：原生命令行版，预置 `Claude Code (Chrome)` 桌面快捷方式
+  - **Claude Code CLI**：首次启动时安装，桌面快捷方式带 `--chrome` 参数
   - **Claude Duet**：桌面独立 Web App 入口（`https://claude.ai/duet`）
   - **Google Chrome + 官方 Claude 插件**：通过 Chrome 托管策略（`ExtensionInstallForcelist`）自动预装官方 **Claude in Chrome** 插件（`fcoeoabgfenejglbffodgkkbkcdhcgfn`）并随 Chrome 自动保持最新
   - **一键升级（`Update Claude`）**：桌面图标 / 应用菜单 / 终端 `box-update` 同步检查升级 Claude Desktop、Claude Code CLI、Chrome 及插件托管策略
@@ -72,7 +84,7 @@
   - 默认固定美国洛杉矶时区与美区英文环境（`America/Los_Angeles` / `en_US.UTF-8`）
   - 每台安装首次启动时随机生成主机名、硬件身份（厂商、型号、序列号、UUID）和 `machine-id`：取值像真实的商用电脑，存在数据卷里不再变化，不同安装之间互不相同
   - 桌面会话启动前清掉容器配置用的环境变量，桌面里的程序看到的是普通桌面的环境
-  - 针对 macOS Retina 屏与本机回环优化：原生 2x HiDPI 物理像素（`BOX_SCALE=2`，1080p 屏可改为 `1`）+ 浏览器原生光标 + 多线程 x264 4:4:4 编码 `60fps`（滚动帧间压缩更跟手）
+  - Retina 屏通常用 `BOX_SCALE=2`，1080p 屏可用 `1`。默认多线程 H.264、4:2:0、目标 60 FPS；可在 `.env` 调整串流参数，实际帧率取决于负载。
 - **一机多开**：同一台电脑可以同时运行多套，每套有独立的端口、数据卷（可以各登录一个账号）、主机名、硬件身份和上游代理，见下文"一机多开"
 
 ---
@@ -92,10 +104,13 @@ goldcage/
 │  └─ keysync/                  GTK 输入法模块源码（防中文丢字，构建镜像时编译）
 ├─ docs/
 │  ├─ index.html                项目主页（可用 GitHub Pages 发布：Settings → Pages → main 分支的 /docs）
-│  ├─ assets/                   主页和 README 用的形象图（AI 生成，见下文）
+│  ├─ assets/                   项目形象素材与原生桌面实拍
+│  ├─ deployment.md             新装、旧版升级、备份与验收
+│  ├─ studio.md                 XFCE、Studio、Codex、串流与快捷键
 │  ├─ architecture.md           技术架构、隔离做法与已知限制
 │  └─ input-drop.md             中文输入丢字的原因、证据与修复
 ├─ tools/
+│  ├─ desktop-test/             独立 XFCE 会话回归测试
 │  └─ input-repro/              丢字复现与回归测试工具（在桌面容器里运行）
 ├─ mac/                         macOS 双击脚本（start / stop / update / check / config / rebuild）
 └─ windows/                     Windows 双击脚本与 .wslconfig 示例
@@ -104,6 +119,8 @@ goldcage/
 ---
 
 ## 快速部署
+
+> **仅首次安装**：先启动 Docker Desktop，在 Windows 双击 `windows\start.bat`，在 macOS 双击 `mac/start.command`。若选择脚本方式，无需再手动复制模板或重复构建。已有配置请先阅读[升级指南](docs/deployment.md#升级已有实例)。
 
 ### 1. 环境要求
 
@@ -135,7 +152,7 @@ cp proxy/sing-box.json.example proxy/sing-box.json
      }
    ]
    ```
-2. 编辑 `.env`，将 `PROXY_URL` 的端口同步改成同一个端口（构建镜像时用 HTTP 协议访问）；如需在容器内直接操作宿主机的 skill 库、桌面、下载或代码目录（并由 `hostrun` 自动换算到宿主机满血执行），按需配置以下映射（全部支持自定义目录）：
+2. 编辑 `.env`，将 `PROXY_URL` 设为 HTTP 代理地址，只有混合端口才与上一步相同（构建镜像时用 HTTP 协议访问）；如需在容器内直接操作宿主机的 skill 库、桌面、下载或代码目录（并由 `hostrun` 自动换算到宿主机满血执行），按需配置以下映射（全部支持自定义目录）：
    ```env
    PROXY_URL=http://host.docker.internal:7890
    # 可选：自定义宿主机目录映射（容器内统一挂载在 /skills 与 /workspace/*）
@@ -150,7 +167,7 @@ cp proxy/sing-box.json.example proxy/sing-box.json
 >
 > **Windows 快捷方式**：首次双击 `windows\start.bat` 时，脚本同样会从模板生成配置、询问代理（填法同上）并当场测试，再询问数据目录，并按 Windows 的显示缩放设置 `BOX_SCALE`：200% 及以上用 2，其余用 1。启动完成后，用 Chrome（没有时用 Edge）的独立应用窗口打开桌面并最大化。代理软件请用全局模式：规则模式下国内网站会直连，暴露真实 IP，双击 `windows\check.bat` 可以看到两个出口是否一致。
 >
-> **桌面图标**：第一次启动成功后，脚本会在桌面放一个「GoldCage 金丝笼」图标（Mac 上是一个小程序，Windows 上是浏览器快捷方式）。双击它直接用 Chrome（Windows 上没有 Chrome 时用 Edge）的独立窗口打开 `http://127.0.0.1:3000`，不经过脚本。容器常驻后台，所以请把 Docker Desktop 设成开机自启（Settings → General → Start Docker Desktop when you sign in）。端口或项目位置变了，下次启动会自动更新图标；把图标删掉后，脚本不会再放回来；作者自用时不放图标。
+> **桌面图标**：第一次启动成功后，脚本会在桌面放一个「GoldCage 金丝笼」图标（Mac 上是一个小程序，Windows 上是浏览器快捷方式）。双击它直接用 Chrome（Windows 上没有 Chrome 时用 Edge）的独立窗口打开 `http://127.0.0.1:3000`，不经过脚本。容器常驻后台，所以请把 Docker Desktop 设成开机自启（Settings → General → Start Docker Desktop when you sign in）。端口或项目位置变了，下次启动会自动更新图标；把图标删掉后，脚本不会再放回来。
 
 ### 3. 构建并启动
 
@@ -178,6 +195,10 @@ http://127.0.0.1:3000
 
 ---
 
+## 启动与升级验收
+
+双击启动脚本将核对本实例的端口映射、网页 HTTP 200 与 XFCE 会话。新版镜像包含 `box-ready` 自检，旧镜像可继续使用但会提示升级。超时或端口冲突不再自动打开网页。重建前请保存工作；备份范围、回滚条件和诊断命令见[部署指南](docs/deployment.md#重建保护与诊断)。
+
 ## 日常操作入口
 
 | 操作 | 桌面内操作 | Mac 脚本 | Windows 脚本 | 命令行 |
@@ -188,9 +209,9 @@ http://127.0.0.1:3000
 | **一键升级 Claude 全家桶** | 双击桌面 **`Update Claude`** | 双击 `mac/update.command` | 双击 `windows\update.bat` | `docker compose exec -u root desktop box-update` |
 | 隐私与网络出口自检 | 终端运行 `box-check` | 双击 `mac/check.command` | 双击 `windows\check.bat` | `docker compose exec -u root desktop box-check` |
 | 修改共享 / 数据目录 | — | 双击 `mac/config.command` | 双击 `windows\config.bat` | 编辑 `.env` |
-| 更新镜像：更新了项目代码、改了 `desktop/` 后，或者想换上最新的底座（平时启动不会自动更新） | — | 双击 `mac/rebuild.command`（先自动备份数据卷到 `~/goldcage-backups/`，失败自动回滚；加 `--check` 只检查） | 双击 `windows\rebuild.bat` | `docker compose build --pull` 后 `docker compose up -d` |
+| 更新镜像：更新了项目代码、改了 `desktop/` 后，或者想换上最新的底座（平时启动不会自动更新） | — | 双击 `mac/rebuild.command`（命名卷自动备份，`DATA_DIR` 需自行备份；有旧镜像时可回滚；`--check` 构建并检查但不停止桌面） | 双击 `windows\rebuild.bat`（备份并校验 `/config`，切换失败时尝试恢复旧镜像） | `docker compose build --pull` 后 `docker compose up -d` |
 
-Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command work`、`mac/rebuild.command --check work`。命令行方式操作某一套时，加上项目名和它的 env 文件：`docker compose -p goldcage-work --env-file instances/work/.env <命令>`。
+Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command work`、`mac/rebuild.command --check work`。命令行方式操作某一套时，加上项目名和它的 env 文件：`docker compose -p goldcage-work --env-file .env --env-file instances/work/.env <命令>`。
 
 ---
 
@@ -202,13 +223,21 @@ Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command wo
 - **身份**：主机名、硬件身份、machine-id 各自随机生成；
 - **上游代理**：每套有自己的 `sing-box.json`，可以指向宿主机上不同的 SOCKS5 端口。
 
-**新建**：双击 `mac/new-instance.command`，输入名字（例如 `work`），再确认这套用哪个代理（本机端口或局域网的 `IP:端口`），它会生成 `instances/work/` 下的配置并启动。新实例沿用默认实例的共享目录、缩放和内存设置，需要不同的值时编辑 `instances/work/.env`。
+**新建**：双击 `mac/new-instance.command`，输入名字（例如 `work`），再确认这套用哪个代理（本机端口或局域网的 `IP:端口`），它会生成 `instances/work/` 下的配置并启动。新实例使用 支持多个 `--env-file` 的 Docker Compose 分层读取配置：先读根目录 `.env`，再读 `instances/work/.env`。共享目录、缩放、内存、镜像等跟随根配置。只想调整 work 的内存，就在实例文件中添加 `MEM_LIMIT=4g`，删除该行恢复继承。更改后用下方命令重建容器（会中断该实例会话）：
+
+```bash
+docker compose -p goldcage-work --env-file .env --env-file instances/work/.env up -d
+```
+
+端口、主机名、数据卷、数据目录、代理配置和构建代理独立，勿删除这六项；`DATA_DIR=` 表示使用独立卷。旧实例不自动迁移：没有 `INHERIT_DEFAULTS=1` 时，脚本仍只读取实例文件，手动命令也请省略第一个 `--env-file .env`。如需迁移，先备份实例配置，确认六项完整，再添加标记并删除想继承的通用设置。
+
+构建需启用 BuildKit。sing-box 固定在 `compose.yaml` 的 net.image；升级时修改版本并验证代理配置。
 
 **内存**：每套空闲时约占 1–2 GB，打开 Claude 和 Chrome 后会更多。每多开一套，建议在 Docker Desktop 里多分配 4–6 GB，并按需调低各套 `.env` 里的 `MEM_LIMIT`。
 
 **删除一套**（会永久删除这套的登录状态等数据，先确认不再需要）：
 ```bash
-docker compose -p goldcage-work --env-file instances/work/.env down
+docker compose -p goldcage-work --env-file .env --env-file instances/work/.env down
 docker volume rm desktop-work_config
 rm -r instances/work
 ```
@@ -219,9 +248,9 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 
 ## 首次使用
 
-1. 打开 `http://127.0.0.1:3000`，桌面已内置图标：**`Claude`**、**`Claude Code (Chrome)`**、**`Claude Duet`**、**`Google Chrome`**、**`Update Claude`**。
+1. 打开 `http://127.0.0.1:3000`（端口按配置）。双击 **Studio**，在首页按 `1–5` 分别打开 Claude、Claude Code、浏览器、终端和 Codex CLI。
 2. 打开 **Google Chrome**，托管策略会自动拉取安装官方 **Claude in Chrome** 插件，登录后即可使用。
-3. 分别登录你的 **Claude Desktop**、**Claude Code** 和 **Claude Duet** 账号。
+3. 按需登录 Claude 和 Codex。Codex CLI 的默认工作目录为 `/workspace/code`；若要编辑宿主机项目，请先配置 `CODE_DIR`。
 4. 运行一次自检（`box-check`），确认国内外出口 IP、DNS、时区与语言均符合预期。
 
 ---
@@ -247,7 +276,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 - **持久化运行与关键数据防误删**：
   - `net` 与 `desktop` 均已配置 `restart: unless-stopped`，配合 Docker Desktop 开机自启，电脑重启后容器会自动拉起。
   - 数据卷（名字见 `.env` 的 `DATA_VOLUME`，含所有登录态、Chrome 资料、Claude Code、SSH 密钥、身份文件）已在 `compose.yaml` 设为 `external: true`，即使误执行 `docker compose down -v` **也不会删除该卷**。旧版本安装没有设置 `DATA_VOLUME` 时，沿用原来的 `claudebox-home`。
-  - 如需备份数据卷到本机压缩包（把 `desktop_config` 换成你的卷名），或者直接用 `mac/rebuild.command`，它会先自动备份：
+  - 如需备份数据卷到本机压缩包（把 `desktop_config` 换成你的卷名），或者直接用 `mac/rebuild.command`，它会备份命名卷（使用 `DATA_DIR` 时需自行备份宿主机目录）。备份前请保存工作并停止写入：
     ```bash
     docker run --rm -v desktop_config:/src:ro -v "$PWD":/bak alpine tar czf /bak/desktop_config-backup.tar.gz -C /src .
     ```
@@ -257,7 +286,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
   - 宿主机 skill 库通过 `SKILLS_DIR` 读写挂载到容器 `/skills`，由 `hostrun --sync` 在 `~/.claude/skills/` 内自动建符号链接；**不要直接覆盖挂载 `/config/.claude/skills/`**（会覆盖内置 `claude-vm-hostrun` skill）。
   - 在容器内新建或安装 skill 时，一律放入 `/skills/<名字>/`（对应宿主机 `~/.agents/skills/<名字>/`）并执行 `hostrun --link-skill <名字>`，确保与物理机始终是同一份。
 - **Claude Code「本地」模式入口**：
-  - 需使用桌面左下角原生 **`Claude`** 图标（Claude Desktop）里的 Code 标签页，或 **`Claude Code (Chrome)`** 终端；在 Chrome 网页版打开 `claude.ai/code` 会提示「本地（仅限桌面应用）」。
+  - 需使用桌面上的 **`Claude`** 图标（Claude Desktop）里的 Code 标签页，或 **`Claude Code`** 终端；在 Chrome 网页版打开 `claude.ai/code` 会提示「本地（仅限桌面应用）」。
 - **Chrome 纯英文环境与开机免弹窗**：
   - 已通过托管策略锁死 `en-US`、`ForcedLanguages: ["en-US", "en"]` 并禁用 Google `preferences` 偏好同步（防止登录 Google 账号后同步回中文）；同时已启用 `--password-store=basic` 避免刚开机弹出 GNOME Keyring 解锁授权框。
 - **中文输入防丢字（keysync 模块）**：
@@ -283,10 +312,6 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 
 ## 许可证
 
-Copyright © 2026 [jidouqie](https://github.com/jidouqie)。作者 jidouqie，欢迎抖音关注「吉豆茄」。
-
-镜像里多处写有署名声明（桌面壁纸、桌面说明文件、终端提示、网页客户端顶部、脚本输出）。二次分发时请保留署名。
-
 本项目自己的代码、脚本、配置和文档，按 **[PolyForm Noncommercial License 1.0.0](LICENSE)** 授权（SPDX：`PolyForm-Noncommercial-1.0.0`）。这是"源码公开、禁止商用"的许可证，不属于 OSI 定义的开源许可证。
 
 **允许（免费）：**
@@ -297,7 +322,7 @@ Copyright © 2026 [jidouqie](https://github.com/jidouqie)。作者 jidouqie，�
 **不允许：**
 - 任何商业用途。例如：公司或个人用它开展业务、拿它做付费服务或付费产品、把它或修改版出售或打包出售。公司内部用于业务也算商业用途。
 
-需要商用授权，请先通过 GitHub 联系作者 [jidouqie](https://github.com/jidouqie)。以上只是通俗说明，一切以 [LICENSE](LICENSE) 原文为准。
+需要商用授权，请先通过 GitHub 联系[项目维护者](https://github.com/jidouqie)。以上只是通俗说明，一切以 [LICENSE](LICENSE) 原文为准。
 
 ### 形象素材
 
@@ -305,11 +330,12 @@ Copyright © 2026 [jidouqie](https://github.com/jidouqie)。作者 jidouqie，�
 
 ### 第三方软件
 
-本仓库只包含 GoldCage 自己的脚本、配置和文档，不包含任何第三方程序。构建镜像时，会从各自的官方来源下载并安装下列软件。它们各自遵循自己的许可证或服务条款，不受本项目许可证约束，也不因本项目而获得额外授权：
+本仓库只包含 GoldCage 自己的脚本、配置和文档，不包含任何第三方程序。下列软件分别在构建、启动或用户确认安装时获取。它们各自遵循自己的许可证或服务条款，不受本项目许可证约束，也不因本项目而获得额外授权：
 - LinuxServer.io 的 `webtop` 底座镜像，以及其中的 Selkies、XFCE、Debian 软件包；
 - `ghcr.io/sagernet/sing-box`；
 - Claude 桌面版、Claude Code（Anthropic）和 Claude in Chrome 插件；
+- OpenAI Codex CLI（可选，首次使用时按需安装）；
 - Google Chrome（arm64 上可能改装 Chromium）；
 - GTK 等编译 keysync 模块时用到的系统库。
 
-使用 Claude 和 Chrome 时，需要遵守 Anthropic 和 Google 各自的服务条款。
+使用 Claude、Chrome 或 Codex 时，请遵守相应服务提供方的条款。

@@ -1,6 +1,6 @@
 # 形象素材
 
-本目录的图片是「Claude 大小姐 · 金丝笼」形象，由 jidouqie 用 AI 生成，形象基于 B 站画师 **ZipZipPipe** 的「Claude娘」二创，为了网页使用做了缩放和压缩。
+下表中的形象素材是「Claude 大小姐 · 金丝笼」形象，由 jidouqie 用 AI 生成，形象基于 B 站画师 **ZipZipPipe** 的「Claude娘」二创，为了网页使用做了缩放和压缩。
 
 这些图片不包含在仓库根目录 LICENSE 的代码许可证里。
 
@@ -13,3 +13,7 @@
 | avatar.png | 256×256 | 主页导航栏图标 |
 | apple-touch-icon.png | 180×180 | iOS 主屏图标 |
 | favicon.ico | 16–64 | 浏览器标签页图标 |
+
+## 桌面截图
+
+`native-desktop.png`（1440×900）为独立 XFCE 测试会话截图，供 README 与项目主页展示，不是界面设计稿。截图中的壁纸沿用上述形象素材。

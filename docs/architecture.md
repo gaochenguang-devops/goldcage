@@ -109,11 +109,20 @@
 
 ## 6. 桌面与串流层（Selkies）
 
-- 底座镜像用 [Selkies](https://github.com/selkies-project) 把桌面串流到浏览器：`Xvfb :1` 上运行 XFCE，Selkies 抓取画面，用 x264 编码（4:4:4、60 帧、多线程），通过 WebSocket 推给浏览器；键盘鼠标事件反方向送回，用 XTEST 注入 X。
-- 画面参数都在 `compose.yaml` 里，以 `SELKIES_*` 开头。`BOX_SCALE=2` 时，桌面按 2 倍 HiDPI 渲染，适合 Retina 屏。
+### 原生 XFCE 与 Studio
+
+- 登录时 `studio-setup.desktop` 调用 `box-studio --setup`。`studio_settings.py` 通过会话 D-Bus 操作 Xfconf，记录改动前后的键值；`native_desktop.py` 管理面板、快捷键、窗口行为和终端配色。迁移已有 Studio 配置时保留已选风格。语言和时区不由这些模块设置。
+- 原版单面板且无冲突时，新增 XFCE 的 `panel-2`，使用插件编号 201–211。快捷方式保存在用户的 `.config/xfce4/panel/`；不覆盖已有的 `gtk.css`。首次增减面板时重载 `xfce4-panel`，无需让 Studio 常驻。
+- `desktop-resize-watch` 监听 XRandR 事件，尺寸稳定 400 ms 后检查几何变化，按需调用 `xfdesktop --reload`，不退出桌面。`box-launchers` 保留图标位置，仅对校验匹配的项目桌面入口设置可信标记。
+- `box-studio --restore` 根据 `~/.local/state/goldcage-studio/state.json` 还原仍由工作台管理的设置。操作步骤见[桌面说明](studio.md)，镜像升级请看[部署指南](deployment.md)。
+
+### 网页串流
+
+- 底座镜像用 [Selkies](https://github.com/selkies-project) 把桌面串流到浏览器：`Xvfb :1` 上运行 XFCE，Selkies 抓取画面，用 x264 编码（默认 4:2:0、目标 60 FPS、多线程），通过 WebSocket 推给浏览器；键盘鼠标事件反方向送回，用 XTEST 注入 X。
+- `compose.yaml` 将 `STREAM_FPS`、`STREAM_CRF`、`STREAM_STATIC_CRF` 映射到 Selkies 帧率、视频 CRF 和静态重绘 CRF，默认分别为 60、20、12。`SELKIES_VIDEO_FULLCOLOR` 默认关闭。`BOX_SCALE=2` 时，桌面按 2 倍 HiDPI 渲染，适合 Retina 屏。
 - **固定像素密度**：Selkies 的网页客户端默认用"浏览器窗口尺寸 × 显示器像素密度"作为远程分辨率。浏览器在 Retina 屏（密度 2）和普通屏（密度 1）之间拖动时，分辨率会在 3024×1820 和 1512×910 之间来回跳；桌面程序的缩放倍率是固定的，所以界面会忽大忽小，分辨率变大后旧窗口也不会跟着变，多出来的区域是黑的。现在的做法是：
-  - 镜像里准备两份网页客户端：`web-fixed` 在页面最前面把 `devicePixelRatio` 固定为桌面缩放倍率（`GDK_SCALE`，来自 `BOX_SCALE`）；`web-notice` 在它基础上再加署名条。
-  - `40-notice` 启动时选用其中一份，写进 `SELKIES_WEB_ROOT`。
+  - `web-fixed` 在页面最前面把 `devicePixelRatio` 固定为桌面缩放倍率（`GDK_SCALE`，来自 `BOX_SCALE`）。
+  - `40-notice` 启动时将该目录路径，写进 `SELKIES_WEB_ROOT`。
   - 结果是窗口无论放在哪块屏上，远程分辨率都一样，界面大小一致；普通屏上画面按 2 倍分辨率渲染再缩小显示。实测：像素密度 1 和 2 的浏览器请求的分辨率相同。
 - 端口：Selkies 在容器里监听 3000（HTTP）和 3001（HTTPS），只有 3000 经 `net` 容器发布到宿主机的 `127.0.0.1`。
 - 访问地址：网页客户端解码画面要用浏览器的 WebCodecs，它只在"安全上下文"里可用。所以用 HTTP 访问时，只能用 `http://127.0.0.1:3000` 或 `http://localhost:3000`；换成局域网 IP 或其他主机名，页面会提示需要 HTTPS。
@@ -132,11 +141,12 @@
 | 应用 | 安装方式 | 说明 |
 |---|---|---|
 | Claude 桌面版 | 官方 apt 源，构建时校验签名指纹 | 启动参数 `--password-store=gnome-libsecret`，登录令牌存在空密码的 GNOME 钥匙环里（自启动时解锁） |
-| Claude Code | 首次启动时，用官方脚本以普通用户身份装进 `/config/.local` | 装在数据卷里，可以自己更新；桌面图标"Claude Code (Chrome)"会带 `--chrome` 启动 |
+| Claude Code | 首次启动时，用官方脚本以普通用户身份装进 `/config/.local` | 装在数据卷里，可以自己更新；桌面图标"Claude Code"会带 `--chrome` 启动 |
+| Codex CLI | 已安装则复用，缺失时由 `box-codex` 提示并经确认安装 | Studio 第 5 项和底栏入口默认在 `/workspace/code` 启动；不由 `box-update` 管理 |
 | Google Chrome | 官方 apt 源（arm64 没有官方包时退回 Chromium） | 托管策略强制安装 Claude in Chrome 插件；启动参数 `--password-store=basic` |
 | Claude Duet | Chrome `--app` 方式打开 `https://claude.ai/duet` | 只是一个启动器 |
 
-所有启动器由 `box-launchers` 生成，写在 `/config/.local/share/applications` 和桌面上，系统包升级不会覆盖。Chrome 和 Claude 桌面版都带 `--no-sandbox` 启动，因为 Docker 默认的 seccomp 规则不允许它们自带的沙箱创建 user namespace。见第 10 节。
+桌面与应用菜单中的项目入口主要由 `box-launchers` 生成，写在 `/config/.local/share/applications` 和桌面上，系统包升级不会覆盖。Chrome 和 Claude 桌面版都带 `--no-sandbox` 启动，因为 Docker 默认的 seccomp 规则不允许它们自带的沙箱创建 user namespace。见第 10 节。
 
 ## 9. 宿主机通道（hostrun，可选）
 
@@ -180,17 +190,19 @@ GoldCage 防的是：Claude 和它打开的网页通过常见途径读到宿主�
 
 启动时不运行 `box-update`，也没有定时升级；升级只由用户触发，见上文第 10 节第 7 条。
 
+**启动验收**：镜像构建阶段离线运行 `box-ready --image`，通过后标记 `io.goldcage.desktop=native-v1`。宿主脚本用 Compose 确认 `net` 的端口归属以及 `desktop` 容器 ID，检查根页面 HTTP 200；新版继续执行 `box-ready --session`。普通启动允许旧版镜像降级检查 XFCE 会话并发出提示；重建则要求新版标记和指定镜像 ID。直接运行 `docker compose up` 不会调用宿主脚本的等待、备份或回滚逻辑。
+
 **宿主机脚本**（`mac/`、`windows/`）：
 
 | 脚本 | 作用 |
 |---|---|
-| `start` | 已经在运行就直接打开桌面窗口。否则：首次运行时从模板生成 `.env` 和 `sing-box.json`，并询问代理（本机代理只填端口，局域网代理填 `IP:端口`，填完当场测试能否连通）和数据目录 → 必要时启动 Docker Desktop → 有多套时让你选一套或全部 → 补齐主机名和卷名 → 只有本机还没有镜像时才构建（平时不检查更新）→ 检测 DMI → `docker compose up -d` → 打开浏览器 → 第一次成功后在桌面放「GoldCage 金丝笼」图标（双击直接用浏览器的独立窗口打开桌面网页；作者自用时不放） |
+| `start` | 已经在运行就直接打开桌面窗口。否则：首次运行时从模板生成 `.env` 和 `sing-box.json`，并询问代理（本机代理只填端口，局域网代理填 `IP:端口`，填完当场测试能否连通）和数据目录 → 必要时启动 Docker Desktop → 有多套时让你选一套或全部 → 补齐主机名和卷名 → 只有本机还没有镜像时才构建（平时不检查更新）→ 检测 DMI → `docker compose up -d` → 打开浏览器 → 第一次成功后在桌面放「GoldCage 金丝笼」图标（双击直接用浏览器的独立窗口打开桌面网页） |
 | `new-instance`（仅 Mac） | 新建一套：生成 `instances/<名字>/` 下的 env 和 sing-box 配置（新端口、随机主机名、独立数据卷、可选不同的代理）→ 启动 |
 | `stop` | `docker compose stop`，数据保留；有多套时可以选一套或全部 |
 | `update` | 在容器里运行 `box-update`，升级 Claude 桌面版、Claude Code 和 Chrome |
 | `check` | 在容器里运行 `box-check` |
 | `config` | 重新设置数据目录并重启 |
-| `rebuild` | 更新镜像。Mac：给当前镜像打回滚标签 → 构建 → 停止桌面 → 把数据卷备份到 `~/goldcage-backups/` → 重建 → 自检，失败自动回滚，`--check` 只检查。Windows：拉取最新的底座镜像并重新构建 → 用新镜像重启 |
+| `rebuild` | 更新镜像。Mac：尝试保留旧镜像，构建、停止、备份命名卷、重建并自检；有旧镜像时才可回滚。`--check` 执行构建检查但不停止桌面。Windows：先核对原容器挂载，构建并检查镜像，停桌面、备份并校验 `/config`，再启动并核对镜像 ID；有旧镜像时切换失败会尝试回滚。Mac 的 `DATA_DIR` 仍需自行备份 |
 
 Mac 脚本都可以在终端里带实例名运行，例如 `mac/start.command work`；`rebuild` 还接受 `--check`。
 
@@ -212,4 +224,4 @@ Mac 脚本都可以在终端里带实例名运行，例如 `mac/start.command wo
 - `instances/` 已被 `.gitignore` 排除。
 - 每套的 sing-box 配置可以指向宿主机上不同的 SOCKS5 端口。
 - DMI 覆盖层（`compose.override.yaml`）对所有实例一起生效。
-- 命令行操作某一套时，带上项目名和 env 文件：`docker compose -p goldcage-work --env-file instances/work/.env up -d`。
+- 命令行操作某一套时，带上项目名和 env 文件：`docker compose -p goldcage-work --env-file .env --env-file instances/work/.env up -d`。

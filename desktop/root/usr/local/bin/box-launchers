@@ -1,8 +1,51 @@
 #!/bin/bash
 # 生成用户级启动器：给 Chrome / Claude 桌面版加 --no-sandbox，并放一个"Claude Code"终端入口。
 # 写在 /config/.local/share/applications，优先级高于系统文件，软件升级不会覆盖。
-H=/config
+set -eo pipefail
+# Do not write to the persistent profile as root. This also works for box-update.
+if (( EUID == 0 )); then
+  exec s6-setuidgid abc env HOME=/config "$0" "$@"
+fi
+H="$HOME"
 APPS="$H/.local/share/applications"
+MANIFEST="$H/.local/state/goldcage-studio/launchers.sha256"
+SHARE="$(dirname "$(realpath "$0")")/../share/studio"
+
+trust_generated() {
+  [[ -f "$MANIFEST" ]] || return 0
+  local digest file actual
+  while read -r digest file; do
+    [[ "$file" =~ ^[a-zA-Z0-9_.-]+\.desktop$ ]] || continue
+    file="$H/Desktop/$file"
+    [[ -f "$file" && ! -L "$file" ]] || continue
+    actual=$(sha256sum -- "$file") || continue
+    [[ "${actual%% *}" == "$digest" ]] || continue
+    gio set -t string "$file" metadata::xfce-exe-checksum "$digest" 2>/dev/null || :
+  done < "$MANIFEST"
+}
+if [[ ${1:-} == --trust ]]; then
+  trust_generated
+  exit 0
+fi
+
+mkdir -p "$APPS" "$H/Desktop" "$(dirname "$MANIFEST")"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+: > "$tmp/manifest"
+publish() {
+  local name=$1 digest
+  if [[ -L "$APPS/$name" ]] || ! cmp -s "$tmp/$name" "$APPS/$name"; then
+    install -m644 "$tmp/$name" "$APPS/$name"
+  fi
+  [[ "$name" != com.google.Chrome.desktop ]] || return 0
+  if [[ -L "$H/Desktop/$name" ]] || ! cmp -s "$tmp/$name" "$H/Desktop/$name"; then
+    install -m755 "$tmp/$name" "$H/Desktop/$name"
+  elif [[ ! -x "$H/Desktop/$name" ]]; then
+    chmod +x "$H/Desktop/$name"
+  fi
+  digest=$(sha256sum "$tmp/$name")
+  printf '%s  %s\n' "${digest%% *}" "$name" >> "$tmp/manifest"
+}
 # 全流量已由 sing-box TUN 透明代理接管，不传明文 --proxy-server；仅保留沙箱、美区语言、HiDPI 与防 WebRTC 泄漏参数
 SCALE="${GDK_SCALE:-$(cat /run/s6/container_environment/GDK_SCALE 2>/dev/null || echo 2)}"
 SCALE_FLAG=""; [ "$SCALE" != "1" ] && SCALE_FLAG=" --force-device-scale-factor=${SCALE}"
@@ -11,7 +54,6 @@ EXTRA_FLAGS="--no-sandbox --lang=en-US --force-webrtc-ip-handling-policy=disable
 CLAUDE_FLAGS="${EXTRA_FLAGS} --password-store=gnome-libsecret"
 # Chrome/Chromium 额外加 --password-store=basic 避免刚开机时弹出 GNOME Keyring 解锁授权窗
 CHROME_FLAGS="${EXTRA_FLAGS} --password-store=basic --no-first-run --no-default-browser-check"
-mkdir -p "$APPS" "$H/Desktop"
 
 for f in /usr/share/applications/*[Cc]laude*.desktop \
          /usr/share/applications/google-chrome.desktop \
@@ -30,37 +72,47 @@ for f in /usr/share/applications/*[Cc]laude*.desktop \
     *chrome*|*Chrome*|*chromium*) flags="$CHROME_FLAGS" ;;
   esac
   # 在每一行 Exec= 的可执行文件后面插入沙箱、语言与防弹窗参数（已有则不重复）
-  sed -E "/--no-sandbox/!s#^(Exec=[^ ]+)#\1 ${flags}#" "$f" > "$APPS/$base"
+  sed -E "/--no-sandbox/!s#^(Exec=[^ ]+)#\1 ${flags}#" "$f" > "$tmp/$base"
   # 避免桌面同时出现 google-chrome.desktop 和 com.google.Chrome.desktop 两个重复图标
-  [ "$base" = "com.google.Chrome.desktop" ] || cp "$APPS/$base" "$H/Desktop/"
+  publish "$base"
 done
 
-cat > "$APPS/claude-code.desktop" <<'EOF'
+cat > "$tmp/claude-code.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Claude Code (Chrome)
+Name=Claude Code
 Exec=xfce4-terminal --working-directory=/workspace/code -e "bash -lc '/config/.local/bin/claude --chrome; exec bash'"
-Icon=utilities-terminal
+Icon=/usr/local/share/studio/dock/code.png
 Terminal=false
 Categories=Development;
 EOF
-cp "$APPS/claude-code.desktop" "$H/Desktop/"
+publish claude-code.desktop
+
+# Keep existing user-defined Codex launchers. On fresh profiles use the bundled
+# helper and allow trust only when the contents match our generated entry.
+cp "$SHARE/codex.desktop" "$tmp/codex.desktop"
+if { [[ ! -e "$APPS/codex.desktop" ]] || cmp -s "$tmp/codex.desktop" "$APPS/codex.desktop"; } &&
+   { [[ ! -e "$H/Desktop/codex.desktop" ]] || cmp -s "$tmp/codex.desktop" "$H/Desktop/codex.desktop"; }; then
+  publish codex.desktop
+elif [[ ! -e "$APPS/codex.desktop" ]]; then
+  install -m644 "$tmp/codex.desktop" "$APPS/codex.desktop"
+fi
 
 BROWSER_BIN="/usr/bin/google-chrome-stable"
 [ -x "$BROWSER_BIN" ] || BROWSER_BIN="/usr/bin/chromium"
-cat > "$APPS/claude-duet.desktop" <<EOF
+cat > "$tmp/claude-duet.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Claude Duet
 Comment=Open Claude Duet Workspace (Web App)
 Exec=${BROWSER_BIN} ${CHROME_FLAGS} --app=https://claude.ai/duet
-Icon=web-browser
+Icon=/usr/local/share/studio/dock/duet.png
 Terminal=false
 Categories=Network;Office;
 EOF
-cp "$APPS/claude-duet.desktop" "$H/Desktop/"
+publish claude-duet.desktop
 
-cat > "$APPS/claude-update.desktop" <<'EOF'
+cat > "$tmp/claude-update.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Update Claude
@@ -70,7 +122,7 @@ Icon=system-software-update
 Terminal=false
 Categories=System;Utility;
 EOF
-cp "$APPS/claude-update.desktop" "$H/Desktop/"
+publish claude-update.desktop
 
 # arm64 上如果只有 Chromium，把 Claude Code 写给 Chrome 的插件连接配置同步一份给 Chromium
 SRC="$H/.config/google-chrome/NativeMessagingHosts"
@@ -79,26 +131,19 @@ if ! command -v google-chrome-stable >/dev/null && command -v chromium >/dev/nul
   cp -f "$SRC"/*.json "$H/.config/chromium/NativeMessagingHosts/" 2>/dev/null || true
 fi
 
-chmod +x "$H/Desktop/"*.desktop 2>/dev/null || true
-# 清理旧的桌面图标坐标缓存，让 XFCE 自动按整齐顺序重新排列桌面图标
-rm -f "$H/.config/xfce4/desktop"/icons.screen*.yaml "$H/.config/xfce4/desktop"/icons.screen*.rc 2>/dev/null || true
-chown -R 1000:1000 "$H/.local" "$H/Desktop" "$H/.config" 2>/dev/null || true
+cp "$SHARE/studio.desktop" "$tmp/goldcage-studio.desktop"
+publish goldcage-studio.desktop
+install -m600 "$tmp/manifest" "$MANIFEST"
 
-# 若桌面会话已启动，立即把所有 .desktop 标记为 XFCE 信任启动器并刷新桌面图标排序
-if command -v gio >/dev/null 2>&1; then
-  su -s /bin/bash abc -c '
-    pid="$(pgrep -n xfce4-session 2>/dev/null || true)"
-    [ -n "$pid" ] || exit 0
-    eval "$(tr "\0" "\n" <"/proc/$pid/environ" 2>/dev/null | grep -E "^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)=" | sed "s/^/export /")"
-    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exit 0
-    for f in /config/Desktop/*.desktop /config/.local/share/applications/*.desktop; do
-      [ -f "$f" ] || continue
-      sum="$(sha256sum "$f" | awk "{print \$1}")"
-      gio set -t string "$f" metadata::xfce-exe-checksum "$sum" 2>/dev/null || true
-    done
-    xfdesktop --quit >/dev/null 2>&1 || true
-    sleep 1
-    rm -f /config/.config/xfce4/desktop/icons.screen*.yaml /config/.config/xfce4/desktop/icons.screen*.rc 2>/dev/null || true
-    nohup xfdesktop >/dev/null 2>&1 </dev/null &
-  ' || true
+# Sync only our launchers for an in-session update. Keep XFCE's icon positions.
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+  pid=$(pgrep -u "$UID" -n -x xfce4-session || :)
+  if [[ -n "$pid" && -r "/proc/$pid/environ" ]]; then
+    while IFS= read -r -d '' var; do
+      case "$var" in DISPLAY=*|XAUTHORITY=*|DBUS_SESSION_BUS_ADDRESS=*) export "$var" ;; esac
+    done < "/proc/$pid/environ"
+  fi
+fi
+if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} && -n ${DISPLAY:-} ]]; then
+  trust_generated
 fi
