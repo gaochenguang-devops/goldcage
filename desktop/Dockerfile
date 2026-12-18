@@ -138,6 +138,8 @@ RUN --mount=type=cache,id=gc-codex-${TARGETARCH},target=/var/cache/gc,sharing=lo
 # Link a reusable output layer, independent of changes to the desktop or Codex.
 COPY --link --from=vscode /opt/vscode/ /opt/vscode/
 
+# Docker copies these permissions into new empty volumes. Never chown host bind mounts.
+RUN install -d -o 1000 -g 1000 -m 0755 /skills /workspace/Desktop /workspace/Downloads /workspace/code
 COPY root/ /
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
         -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +

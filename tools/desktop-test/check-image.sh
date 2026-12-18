@@ -3,6 +3,15 @@
 set -eu
 cd "$(dirname "$0")/../.."
 docker build -t goldcage-fastbuild-dev:check ./desktop
+# Anonymous volumes are removed with this container. Match Compose PUID/PGID.
+docker run --rm --network none --memory 128m --user 1000:1000 \
+  -v /skills -v /workspace/Desktop -v /workspace/Downloads -v /workspace/code \
+  --entrypoint /bin/sh goldcage-fastbuild-dev:check -ec '
+    for dir in /skills /workspace/Desktop /workspace/Downloads /workspace/code; do
+      echo ok > "$dir/.write-test"
+    done
+    echo "PASS unprivileged writes to fresh volumes"
+  '
 docker build --network none -t goldcage-fastbuild-dev:tests ./tools/desktop-test
 docker run --rm --network none --cpus 2 --memory 2g --pids-limit 512 \
   --shm-size 256m --security-opt no-new-privileges --cap-drop ALL \

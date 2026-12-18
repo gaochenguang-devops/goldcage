@@ -126,6 +126,7 @@ new_instance() {
   cp "$base_sb" "$dir/sing-box.json" && chmod 600 "$dir/sing-box.json" || fail "无法复制代理配置"
   ( umask 077; cat > "$dir/.env" <<EOF
 INHERIT_DEFAULTS=1
+SCRATCH_BY_PROJECT=1
 DESKTOP_PORT=$port
 BOX_HOSTNAME=$(gen_hostname)
 DATA_VOLUME=desktop-${name}_config

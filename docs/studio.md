@@ -55,6 +55,8 @@ box-studio --uninstall
 
 脚本使用 Dockerfile 默认构建参数，更新本地的 `goldcage-fastbuild-dev:check` 和 `goldcage-fastbuild-dev:tests` 两个开发标签。构建可能需要联网。测试阶段使用镜像内安装的脚本和资源，跳过桌面容器的常规启动流程，在独立 X 显示上运行以下两套测试。临时容器禁用网络，不挂载宿主机目录或现有数据卷，限用 2 核和 2 GiB 内存，120 秒超时，结束后自动删除。此流程不验证浏览器串流或完整 Compose 启动。
 
+脚本还会以 UID/GID 1000 在一次性匿名卷中验证四个工作目录能否写入。要单独检查 Compose 的卷名隔离、旧版兼容及宿主机目录映射，在项目根目录运行 `python3 tools/desktop-test/volumes.py`，通过桥接运行时追加 `--hostrun`。这项检查仅渲染配置。
+
 ### 单独验证工作区中的脚本
 
 在更新后的桌面容器、项目根目录运行。需要 xauth、xdotool、desktop-file-utils 和 Selkies 自带的 Xvfb。脚本仅用于测试，使用临时 HOME、独立 D-Bus 和私有 X 显示。不要在主会话直接运行 smoke.sh 或 settings.py。

@@ -228,6 +228,10 @@ Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command wo
 - **身份**：主机名、硬件身份、machine-id 各自随机生成；
 - **上游代理**：每套有自己的 `sing-box.json`，可以指向宿主机上不同的 SOCKS5 端口。
 
+**工作目录隔离**。新安装及通过 Mac 脚本新增的实例默认开启 `SCRATCH_BY_PROJECT=1`。未指定宿主机目录时，代码、桌面、下载和 Skills 分别使用当前 Compose 项目的命名卷。例如，默认实例使用 `goldcage-scratch-code`，work 实例使用 `goldcage-work-scratch-code`。显式配置或继承同一个 `CODE_DIR` 时，两个实例仍共享该目录。需要单独存放时，在实例配置里写入 `CODE_DIR=` 并开启工作卷隔离。
+
+**旧安装升级**。原配置没有这个变量时仍使用旧的 `scratch-*` 卷。开启前请先备份这些卷，确认每个实例需要的文件，再分别复制到新卷。开关非空即启用，留空恢复旧卷名。修改根配置会影响继承该配置的实例。切换卷名不会自动迁移数据，`docker compose down -v` 会删除这些工作卷。
+
 **新建**：双击 `mac/new-instance.command`，输入名字（例如 `work`），再确认这套用哪个代理（本机端口或局域网的 `IP:端口`），它会生成 `instances/work/` 下的配置并启动。新实例使用 支持多个 `--env-file` 的 Docker Compose 分层读取配置：先读根目录 `.env`，再读 `instances/work/.env`。共享目录、缩放、内存、镜像等跟随根配置。只想调整 work 的内存，就在实例文件中添加 `MEM_LIMIT=4g`，删除该行恢复继承。更改后用下方命令重建容器（会中断该实例会话）：
 
 ```bash

@@ -108,12 +108,12 @@ volumes:
   data:
     name: ${DATA_VOLUME:-claudebox-home}
     external: true
-  # 未设置共享目录时的空占位卷（所有实例共用，里面没有内容）
+  # 新安装按项目隔离。未设置开关时沿用旧卷名，避免升级后已有文件消失。
   scratch-skills:
-    name: scratch-skills
+    name: ${SCRATCH_BY_PROJECT:+${COMPOSE_PROJECT_NAME}-}scratch-skills
   scratch-desktop:
-    name: scratch-desktop
+    name: ${SCRATCH_BY_PROJECT:+${COMPOSE_PROJECT_NAME}-}scratch-desktop
   scratch-downloads:
-    name: scratch-downloads
+    name: ${SCRATCH_BY_PROJECT:+${COMPOSE_PROJECT_NAME}-}scratch-downloads
   scratch-code:
-    name: scratch-code
+    name: ${SCRATCH_BY_PROJECT:+${COMPOSE_PROJECT_NAME}-}scratch-code
