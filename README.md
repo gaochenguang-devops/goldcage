@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/banner.jpg" alt="GoldCage 的形象：关在金色鸟笼里的橙发少女「Claude 大小姐 · 金丝笼」" width="100%">
-</p>
-
 <h1 align="center">GoldCage · 金丝笼</h1>
 
 <p align="center">
