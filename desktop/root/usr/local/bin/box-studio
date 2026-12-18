@@ -111,9 +111,11 @@ class Studio(Gtk.ApplicationWindow):
         self.set_name("studio")
         self.set_icon_from_file(str(ASSETS / "studio.png"))
         self.set_position(Gtk.WindowPosition.CENTER)
-        provider = Gtk.CssProvider()
-        provider.load_from_path(str(ASSETS / "studio.css"))
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, 800)
+        self.theme_css = Gtk.CssProvider()
+        self.light = None
+        screen = self.get_screen()
+        Gtk.StyleContext.add_provider_for_screen(screen, self.theme_css, 800)
+        self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css))
         monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
         area = monitor.get_workarea()
         self.set_default_size(min(area.width - 32, 1060), min(area.height - 50, 650))
@@ -143,6 +145,9 @@ class Studio(Gtk.ApplicationWindow):
         self.message = label("", "muted")
         self.message.set_ellipsize(Pango.EllipsizeMode.END)
         fill(footer, self.message)
+        self.theme_switch = button("", self.toggle_theme, "mode-switch")
+        self.theme_switch.set_tooltip_text("切换白天和夜晚模式 · Ctrl + D")
+        footer.add(self.theme_switch)
         self.display_info = label("", "muted")
         footer.add(self.display_info)
         base.add(footer)
@@ -156,6 +161,7 @@ class Studio(Gtk.ApplicationWindow):
         self.connect("unmap", self.stop_sampler)
         self.connect("destroy", self.stop_sampler)
         self.connect("window-state-event", self.window_state)
+        self.refresh_controls()
         self.show_all()
         self.page(0)
 
@@ -289,20 +295,26 @@ class Studio(Gtk.ApplicationWindow):
 
     def options(self):
         page = row(8, True)
-        page.add(label("桌面风格", "title"))
-        page.add(label("即时调整 XFCE 窗口与面板。工作台保持深色，原壁纸和图标位置不变。", "small"))
+        page.add(label("外观模式", "title"))
+        page.add(label("工作台、系统面板和支持 GTK 主题的窗口即时切换，保留壁纸和个人终端配色。", "small"))
         self.presets = {}
-        cards = row(12, homogeneous=True)
-        for mode, symbol, desc in [("dusk", "☾", "深色界面 · 36 px 面板"),
-                                   ("day", "☀", "浅色界面 · 36 px 面板"),
-                                   ("swift", "ϟ", "省动画 · 紧凑面板 · 30 px")]:
-            card = row(8, True)
-            card.add(label(symbol + "   " + prefs.MODES[mode], "title"))
+        self.mode_checks = {}
+        cards = row(10, homogeneous=True)
+        for mode, symbol, desc in [("day", "☀", "暖白 · 蓝色强调"),
+                                   ("dusk", "☾", "深蓝 · 暖金强调"),
+                                   ("swift", "ϟ", "深色 · 紧凑面板")]:
+            card = styled(row(6, True), "theme-preview " + mode)
+            heading = row()
+            fill(heading, label(symbol + "   " + prefs.MODES[mode], "title"))
+            self.mode_checks[mode] = label("", "small")
+            heading.add(self.mode_checks[mode])
+            card.add(heading)
             card.add(label(desc, "muted"))
-            b = button(card, lambda m=mode: self.change(m), "app")
+            b = button(card, lambda m=mode: self.change(m), "theme-card")
             cards.add(b)
             self.presets[mode] = b
         page.add(cards)
+        page.add(label("串流性能", "title"))
         self.profiles = {}
         line = row(8, homogeneous=True)
         for key, title in (("low","低配置 · 30 FPS"), ("high","高性能 · 60 FPS"), ("custom","跟随部署配置")):
@@ -343,15 +355,24 @@ class Studio(Gtk.ApplicationWindow):
         except Exception as exc:
             self.note(str(exc), True)
 
+    def toggle_theme(self):
+        self.change("dusk" if self.light else "day")
+
     def refresh_controls(self):
         data = prefs.state()
         mode = data.get("mode")
+        light = mode == "day"
+        if self.light != light:
+            self.theme_css.load_from_path(str(ASSETS / ("studio-day.css" if light else "studio.css")))
+            self.light = light
+            self.theme_switch.get_child().set_text("☾  切换夜晚" if light else "☀  切换白天")
         profile = data.get("performance", "custom")
         self.interval = 5 if profile == "low" else 2
         for key, widget in self.profiles.items():
             ctx = widget.get_style_context()
             (ctx.add_class if key == profile else ctx.remove_class)("selected")
         for name, widget in self.presets.items():
+            self.mode_checks[name].set_text("✓ 已选" if name == mode else "")
             ctx = widget.get_style_context()
             (ctx.add_class if name == mode else ctx.remove_class)("selected")
         self.focus.set_text("显示图标" if prefs.read(prefs.ICONS) == "0" else "隐藏图标")
@@ -854,6 +875,8 @@ class Studio(Gtk.ApplicationWindow):
     def search(self):
         commands = [(f"页面    {name}", keywords, lambda i=i: self.page(i))
                     for i, (name, _, keywords) in enumerate(shell.PAGES)]
+        commands += [(f"外观    {prefs.MODES[m]}", m, lambda key=m: self.change(key))
+                     for m in ("day", "dusk", "swift")]
         commands += [(f"启动    {name}", desc, lambda i=i: self.launch(i))
                      for i, (name, desc, _, _) in enumerate(APPS)]
         commands += [(f"目录    {title}", str(path), lambda p=path: self.open_dir(p))
@@ -868,6 +891,9 @@ class Studio(Gtk.ApplicationWindow):
 
     def key(self, _, event):
         if event.state & Gdk.ModifierType.CONTROL_MASK:
+            if event.keyval in (Gdk.KEY_d, Gdk.KEY_D):
+                self.toggle_theme()
+                return True
             if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
                 self.search()
                 return True

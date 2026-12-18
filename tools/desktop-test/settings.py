@@ -51,3 +51,13 @@ s.write((s.PANEL, "/panels/panel-1/size", "uint"), "41")
 s.apply("restore")
 assert s.read((s.PANEL, "/panels/panel-1/size", "uint")) == "41"
 print("focus, restore, custom settings + shortcut conflict ok")
+
+# Do not rewrite hand-edited terminal settings or unrelated panels.
+s.apply("dusk")
+bg = ("xfce4-terminal", "/color-background", "string")
+s.write(bg, "#123456")
+s.apply("day")
+assert s.read(bg) == "#123456"
+s.apply("dusk")
+assert s.read(bg) == "#123456"
+print("PASS custom terminal palette retained")

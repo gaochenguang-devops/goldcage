@@ -21,3 +21,5 @@
 `studio-3.png`（1060×650）为 v2.0.0 独立测试容器中的 GTK 工作台截图。新版壁纸位于 `desktop/root/usr/share/backgrounds/desktop/moonlit-goldcage.png`。
 
 `release-notes.png` 为 v2.1.0 工作台「更新记录」页面的隔离测试截图。
+
+`studio-day.png` 与 `studio-dusk.png` 来自 v2.2.0 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。

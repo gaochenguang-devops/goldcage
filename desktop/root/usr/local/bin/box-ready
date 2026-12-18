@@ -41,7 +41,7 @@ def image():
     from gi.repository import GdkPixbuf, Gtk, Gio
     sys.path.insert(0, str(ASSETS))
     import native_desktop, studio_settings, studio_projects, studio_services, studio_shell
-    for item in ('CHANGELOG.md', 'studio.desktop', 'codex.desktop', 'panel.css', 'studio.css'):
+    for item in ('CHANGELOG.md', 'studio.desktop', 'codex.desktop', 'panel.css', 'studio.css', 'studio-day.css'):
         require((ASSETS / item).stat().st_size, item)
     icons = 'studio code codex terminal sun globe folder dock/code dock/codex dock/files dock/web dock/terminal dock/search dock/duet dock/workspace'
     for icon in icons.split():

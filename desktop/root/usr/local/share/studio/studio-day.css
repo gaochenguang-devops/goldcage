@@ -1,0 +1,42 @@
+@import url("studio.css");
+
+#studio, #studio * {color:#192e49;}
+#studio {background:#f3f6fb;}
+#studio .sidebar {background:#fff;border-color:#dce4ef;}
+#studio .sidebar .brand {color:#16365e;}
+#studio .edition, #studio .gold {color:#8b5413;}
+#studio .muted, #studio .sidebar button.search label {color:#536881;}
+#studio .small {color:#3b536f;}
+#studio button {background:#fff;border-color:#d4dfed;box-shadow:0 1px 2px rgba(22,54,92,.04);}
+#studio button:hover, #studio .tab:hover {background:#eaf2ff;border-color:#99b9e5;}
+#studio button:active, #studio button.selected {background:#dfecff;border-color:#3873be;}
+#studio button:focus {border-color:#3976c3;}
+#studio button.tab {background:transparent;box-shadow:none;}
+#studio button.tab label {color:#405876;}
+#studio button.tab.active {background:#e4efff;border-color:#cddff8;box-shadow:inset 3px 0 #356bb1;}
+#studio button.tab.active label {color:#184d94;}
+#studio .sidebar button.search, #studio .status {background:#edf2f9;border-color:#dce5f1;}
+#studio .normal {color:#087351;}
+#studio .warning {color:#ae3c15;}
+#studio .key {color:#546e8b;border-color:#cddbea;}
+#studio .meters, #studio entry, #studio list {background:#fff;color:#192e49;border-color:#d4dfed;}
+#studio entry {border-color:#9db6d4;}
+#studio entry selection {background:#245ba8;color:#fff;}
+#studio entry:focus {border-color:#3976c3;}
+#studio list row:selected {background:#dbeaff;}
+#studio list row:hover {background:#ecf3ff;}
+#studio .console {background:#e9f0f8;border-color:#cfdded;}
+#studio .console label {color:#125f57;}
+#studio button.primary {background:#225da8;border-color:#225da8;}
+#studio button.primary:hover {background:#194b8a;}
+#studio button.primary label {color:white;}
+#studio button.mode-switch label {color:#295694;}
+#studio button.theme-card.selected {background:#e0ecff;border-color:#2863b2;box-shadow:inset 0 0 0 1px #2863b2;}
+#studio progressbar trough {background:#e1e9f5;}
+#studio progressbar progress {background:#3678c8;}
+#studio .mint progress {background:#20977e;}
+#studio .lilac progress {background:#8967c4;}
+#studio scrollbar slider {background:#a6b9d0;}
+#studio .hero {background-color:#fff6e6;background-image:linear-gradient(to right,#fff6e6 0%,#fff6e6 28%,rgba(255,246,230,.88) 41%,rgba(255,246,230,.04) 77%),url("../../../share/backgrounds/desktop/moonlit-goldcage.png");border-color:#e3dacc;}
+#studio .hero .clock {color:#172f50;}
+#studio .hero .date {color:#68441e;}

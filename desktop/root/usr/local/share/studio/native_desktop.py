@@ -21,6 +21,10 @@ BINDINGS = {
 }
 
 
+def panel_color(mode):
+    return [0.96, 0.97, 0.99, 1.0] if mode == "day" else [0.075, 0.114, 0.17, 1.0]
+
+
 def appearance(mode, read):
     dark = mode != "day"
     swift = mode == "swift"
@@ -50,7 +54,7 @@ def appearance(mode, read):
         values[(PANEL, "/plugins/plugin-8/digital-time-font", "string")] = "Noto Sans Medium 10"
     if read((PANEL, "/panels/panel-1/size", "uint")) is not None:
         values[(PANEL, "/panels/panel-1/background-style", "uint")] = "1"
-        values[(PANEL, "/panels/panel-1/background-rgba", "double[]")] = [0.115, 0.086, 0.135, 1.0]
+        values[(PANEL, "/panels/panel-1/background-rgba", "double[]")] = panel_color(mode)
     return values
 
 
@@ -62,19 +66,25 @@ def shortcuts(read):
     return changes
 
 
-def terminal(read):
+def terminal(read, mode, keys):
     # Preserve existing terminal colour schemes.
     name = "xfce4-terminal"
-    if any(read((name, "/" + k, "string")) is not None for k in
-           ("color-background", "color-foreground", "color-palette", "color-use-theme")):
-        return {}
+    for field in ("color-background", "color-foreground", "color-palette", "color-use-theme",
+                  "color-cursor", "color-cursor-use-default"):
+        key = (name, "/" + field, "bool" if field in ("color-use-theme", "color-cursor-use-default") else "string")
+        current = read(key)
+        if current is not None and current != keys.get("|".join(key), {}).get("after"):
+            return {}
+    light = mode == "day"
     return {
         (name, "/color-use-theme", "bool"): "false",
-        (name, "/color-background", "string"): "#19161f",
-        (name, "/color-foreground", "string"): "#f2ebdf",
+        (name, "/color-background", "string"): "#f8fafc" if light else "#101622",
+        (name, "/color-foreground", "string"): "#192b42" if light else "#edf2fb",
         (name, "/color-cursor-use-default", "bool"): "false",
-        (name, "/color-cursor", "string"): "#f5be75",
+        (name, "/color-cursor", "string"): "#81500d" if light else "#f5be75",
         (name, "/color-palette", "string"):
+            ("#1b293d;#a52837;#126340;#895300;#1851a3;#7238a1;#006373;#627182;"
+             "#506076;#c52d49;#147550;#975a00;#245bcc;#8642b3;#00697a;#354866") if light else
             "#352e40;#ff8789;#89d5ac;#f2be79;#8dbbff;#ccabff;#75dada;#e1dbe6;"
             "#93899f;#ffabaa;#adf1c7;#ffdb99;#b2ceff;#e0c8ff;#a4efef;#fff6ed",
     }

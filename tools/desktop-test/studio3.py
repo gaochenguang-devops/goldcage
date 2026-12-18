@@ -50,10 +50,31 @@ window.palette.query.emit("activate")
 assert window.palette.get_visible()
 window.palette.destroy()
 window.tabs[1].clicked()
+def brightness():
+    tick(.35)
+    return window.get_style_context().get_color(ui["Gtk"].StateFlags.NORMAL).red
+
+
 for mode in ("swift", "day"):
     window.presets[mode].clicked()
     assert prefs.state()["mode"] == mode
     assert all(prefs.read(k) == "false" for k in prefs.LIVE_WINDOWS)
+assert brightness() < .4
+for panel in (1, 2):
+    assert prefs.read((prefs.PANEL, f"/panels/panel-{panel}/background-rgba", "double[]"))[0] > .8
+assert prefs.read(("xfce4-terminal", "/color-background", "string")) == "#f8fafc"
+window.destroy()
+window = ui["Studio"](app)
+assert brightness() < .4
+window.theme_switch.clicked()
+assert brightness() > .8
+assert prefs.state()["mode"] == "dusk"
+for panel in (1, 2):
+    assert prefs.read((prefs.PANEL, f"/panels/panel-{panel}/background-rgba", "double[]"))[0] < .2
+window.theme_switch.clicked()
+assert brightness() < .4
+window.page(1)
+print("PASS day/night contrast, persisted theme, terminal and both XFCE panels")
 window.actions["focus"].clicked()
 assert prefs.read(prefs.ICONS) == "0"
 window.actions["restore"].clicked()

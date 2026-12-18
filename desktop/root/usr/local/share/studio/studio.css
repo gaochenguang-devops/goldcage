@@ -52,3 +52,21 @@
 #studio list row:selected {background:#354964;}
 #studio list row:hover {background:#263953;}
 #studio.compact button.app .appname {font-size:12px;}
+#studio .status {padding:6px 18px;}
+#studio button.mode-switch {padding:4px 12px;border-radius:14px;}
+#studio .mode-switch label {font-size:12px;font-weight:600;color:#ffda9e;}
+#studio .tab label {color:#b9c9df;}
+#studio .tab:hover {background:#1d2d43;}
+#studio button.tab.active {background:#263a53;border-color:#435975;box-shadow:inset 3px 0 #efbe78;}
+#studio button.tab.active label {color:#ffe1af;}
+#studio button.theme-card {padding:6px;border-radius:12px;}
+#studio button.theme-card.selected {background:#304156;border-color:#ffd08a;box-shadow:inset 0 0 0 1px #ffd08a;}
+#studio .theme-preview {padding:12px 14px;border-radius:7px;}
+#studio .theme-preview.dusk {background:linear-gradient(110deg,#142948,#253555);}
+#studio .theme-preview.day {background:linear-gradient(110deg,#fff7e8,#e2efff);}
+#studio .theme-preview.swift {background:linear-gradient(110deg,#143539,#205654);}
+#studio .theme-preview label {color:#f6f9ff;}
+#studio .theme-preview .muted {color:#c1d4ea;}
+#studio .theme-preview.day label {color:#243b59;}
+#studio .theme-preview.day .muted {color:#485e76;}
+#studio button.selected {border-color:#f1bf75;background:#293c55;}

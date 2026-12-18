@@ -11,7 +11,7 @@ PANEL = "xfce4-panel"
 HOTKEY = ("xfce4-keyboard-shortcuts", "/commands/custom/<Primary><Alt>g", "string")
 ICONS = ("xfce4-desktop", "/desktop-icons/style", "int")
 STUDIO = "/usr/local/bin/box-studio"
-MODES = {"dusk": "暮色", "day": "晨光", "swift": "轻量"}
+MODES = {"dusk": "夜晚", "day": "白天", "swift": "轻量"}
 
 
 # With compositing off, XFWM outline operations grab X11 and can block
@@ -177,7 +177,7 @@ def apply(action):
 
         if (action == "setup" or action in MODES) and data.get("mode"):
             changes.update(native.shortcuts(read))
-            changes.update(native.terminal(read))
+            changes.update(native.terminal(read, data["mode"], keys))
             if not data.get("native_files"):
                 dock, files = native.dock(read)
                 pins, extra = native.editor_pin(dock.get(native.PLUGINS), read)
@@ -186,6 +186,14 @@ def apply(action):
                 changes.update(dock)
                 data["native_files"] = {str(f.relative_to(HOME)): native.digest(v.encode())
                                         for f, v in files.items()}
+
+            # Only recolor the dock we installed, never an unrelated panel-2.
+            dock_key = (PANEL, "/panels/panel-2/background-rgba", "double[]")
+            record = keys.get("|".join(dock_key))
+            if native.PLUGINS in changes or (
+                    record and read(dock_key) == record["after"] and
+                    read(native.PLUGINS) == keys.get("|".join(native.PLUGINS), {}).get("after")):
+                changes[dock_key] = native.panel_color(data["mode"])
 
         if action in ("low", "high", "custom"):
             changes.update(LIVE_WINDOWS)
