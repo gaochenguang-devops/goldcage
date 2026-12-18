@@ -1,0 +1,54 @@
+"""GTK navigation, search and settings regression checks on a private display."""
+import os
+from pathlib import Path
+import runpy
+import time
+
+assert os.environ["HOME"].startswith("/tmp/tmp.")
+assert os.environ["XDG_RUNTIME_DIR"] == os.environ["HOME"] + "/run"
+ui = runpy.run_path("/usr/local/bin/box-studio", run_name="studio_test")
+Gtk, prefs = ui["Gtk"], ui["prefs"]
+app = Gtk.Application(application_id="org.goldcage.NavigationTest")
+app.register(None)
+prefs.apply("setup")
+window = ui["Studio"](app)
+
+
+def tick(seconds=.2):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        Gtk.main_iteration_do(False)
+        time.sleep(.005)
+
+
+tick()
+area = window.get_display().get_monitor(0).get_workarea()
+assert window.get_size()[0] <= area.width and window.get_size()[1] <= area.height
+assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
+assert window.stack.get_visible_child_name() == "0"
+assert window.project_summary.get_text()
+window.search_button.clicked()
+tick()
+palette = window.palette
+palette.query.set_text("项目")
+palette.query.emit("activate")
+tick()
+assert window.stack.get_visible_child_name() == "2"
+window.search_button.clicked()
+window.palette.query.set_text("zzzz-no-match")
+window.palette.query.emit("activate")
+assert window.palette.get_visible()
+window.palette.destroy()
+window.tabs[1].clicked()
+for mode in ("swift", "day"):
+    window.presets[mode].clicked()
+    assert prefs.state()["mode"] == mode
+    assert all(prefs.read(k) == "false" for k in prefs.LIVE_WINDOWS)
+window.actions["focus"].clicked()
+assert prefs.read(prefs.ICONS) == "0"
+window.actions["restore"].clicked()
+assert prefs.read(("xfce4-panel", "/panels/panel-1/size", "uint")) == "26"
+window.tabs[0].clicked()
+tick()
+window.destroy()
+print("PASS Studio 3 navigation, command search, no results, themes, focus and restore")

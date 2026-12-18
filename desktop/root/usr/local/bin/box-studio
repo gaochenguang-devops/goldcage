@@ -24,6 +24,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+import studio_shell as shell
 
 APPS = [
     ("Claude", "对话", "sun", ["com.anthropic.Claude", "claude-desktop"]),
@@ -115,27 +116,21 @@ class Studio(Gtk.ApplicationWindow):
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), provider, 800)
         monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
         area = monitor.get_workarea()
-        self.set_default_size(min(area.width - 36, 824), min(area.height - 60, 628))
+        self.set_default_size(min(area.width - 32, 1060), min(area.height - 50, 650))
         self.connect("key-press-event", self.key)
         base = row(0, True)
         self.add(base)
-        bar = styled(row(10), "bar")
-        bar.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(ASSETS / "studio.png"), 32, 32, True)))
-        bar.add(label("GoldCage", "brand"))
-        fill(bar, label("STUDIO  2.0", "edition"))
-        self.tabs = [button(title, lambda i=i: self.page(i), "tab") for i, title in
-                     enumerate(["工作台", "桌面设置", "项目", "更新中心", "服务"])]
-        for index in (4, 2, 3, 0, 1):
-            bar.add(self.tabs[index])
-        base.add(bar)
+        body = row(0)
+        fill(base, body)
+        self.palette = None
+        body.add(shell.sidebar(self))
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.stack = Gtk.Stack()
         self.stack.set_border_width(22)
         self.stack.set_homogeneous(False)
         self.scroll.add(self.stack)
-        fill(base, self.scroll)
+        fill(body, self.scroll)
         self.stack.add_named(self.dashboard(), "0")
         self.stack.add_named(self.options(), "1")
         self.stack.add_named(self.projects(), "2")
@@ -189,6 +184,7 @@ class Studio(Gtk.ApplicationWindow):
         hero.add(self.clock)
         hero.add(self.date)
         page.add(hero)
+        page.add(shell.overview(self))
         top = row()
         fill(top, label("快速启动", "title"))
         top.add(label(f"按 1 – {len(APPS)} 启动应用", "muted"))
@@ -209,12 +205,14 @@ class Studio(Gtk.ApplicationWindow):
             line.add(num)
             card.add(line)
             names = row(1, True)
-            names.add(label(name, "appname"))
+            caption = label(name, "appname")
+            caption.set_ellipsize(Pango.EllipsizeMode.END)
+            names.add(caption)
             names.add(label(desc, "muted"))
             card.add(names)
             tile = button(card, lambda name=name: self.launch(next(i for i,a in enumerate(APPS) if a[0] == name)), "app")
             tile.number = num
-            tile.set_tooltip_text("右键移到首位 · 数字键跟随顺序")
+            tile.set_tooltip_text(name + " · 右键移到首位 · 数字键跟随顺序")
             tile.connect("button-press-event", self.move_first, cards)
             cards.add(tile)
         page.add(cards)
@@ -308,6 +306,7 @@ class Studio(Gtk.ApplicationWindow):
             line.add(b)
         page.add(line)
         page.add(label("拖动与采样即时生效。串流参数在下次重启容器后生效。", "muted"))
+        self.actions = {}
         self.focus = label("")
         for title, desc, action, text in [
             ("专注桌面", "仅隐藏桌面图标，不移动文件。可从应用菜单重新打开工作台。", "focus", self.focus),
@@ -320,6 +319,7 @@ class Studio(Gtk.ApplicationWindow):
             col.add(label(desc, "muted"))
             fill(line, col)
             b = button(text, lambda a=action: self.change(a))
+            self.actions[action] = b
             b.set_valign(Gtk.Align.CENTER)
             line.add(b)
             page.add(line)
@@ -412,13 +412,15 @@ class Studio(Gtk.ApplicationWindow):
         path = self.paths.get_active_id()
         self.favorite.get_child().set_text("取消收藏" if path in self.favorites else "☆ 收藏")
         self.paths.set_tooltip_text(path)
-        if self.stack.get_visible_child_name() != "2":
+        if self.stack.get_visible_child_name() not in ("0", "2"):
             return
         self.git_state.set_text("正在读取 Git 状态…")
         self.git_state.set_tooltip_text(None)
 
         def show(text):
             if revision == self.revision and self.get_mapped():
+                self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else "选择项目")
+                self.project_summary.set_tooltip_text(path)
                 self.git_state.set_text(text)
                 self.git_state.set_tooltip_text(text)
             return False
@@ -519,9 +521,13 @@ class Studio(Gtk.ApplicationWindow):
         for child in self.service_rows.get_children():
             child.destroy()
         if items is None:
+            self.service_summary.set_text("读取失败，点击重试")
             self.service_count.set_text("读取失败，请检查 ss 命令")
             return False
         self.service_count.set_text(f"{len(items)} 个监听地址" if items else "没有 TCP 监听")
+        ports = sorted({s.port for s in items})
+        summary = "  ".join(f":{port}" for port in ports[:5])
+        self.service_summary.set_text(f"{len(ports)} 个端口    {summary}" if ports else "没有 TCP 监听")
         for item in items:
             line = styled(row(10), "meters")
             line.add(label(str(item.port), "gold"))
@@ -673,7 +679,7 @@ class Studio(Gtk.ApplicationWindow):
         self.note("任务失败，可查看日志后重试" if failed else "任务结束，请查看版本及输出", failed)
 
     def page(self, index):
-        if index == 4:
+        if index in (0, 4):
             self.refresh_services()
         if index == 3:
             self.run_job("versions")
@@ -683,7 +689,7 @@ class Studio(Gtk.ApplicationWindow):
             ctx = b.get_style_context()
             (ctx.add_class if i == index else ctx.remove_class)("active")
         self.stack.set_visible_child_name(str(index))
-        if index == 2:
+        if index in (0, 2):
             self.project_changed()
         self.sync_sampler()
         self.scroll.get_vadjustment().set_value(0)
@@ -741,7 +747,29 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
 
+    def search(self):
+        commands = [(f"页面    {name}", keywords, lambda i=i: self.page(i))
+                    for i, (name, _, keywords) in enumerate(shell.PAGES)]
+        commands += [(f"启动    {name}", desc, lambda i=i: self.launch(i))
+                     for i, (name, desc, _, _) in enumerate(APPS)]
+        commands += [(f"目录    {title}", str(path), lambda p=path: self.open_dir(p))
+                     for title, path in FOLDERS]
+        commands += [(f"项目    {path}", "", lambda p=path: self.select_project(p))
+                     for path in dict.fromkeys(self.favorites + self.recent)]
+        self.palette = shell.Palette(self, commands)
+
+    def select_project(self, path):
+        self.paths.set_active_id(path)
+        self.page(2)
+
     def key(self, _, event):
+        if event.state & Gdk.ModifierType.CONTROL_MASK:
+            if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
+                self.search()
+                return True
+            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_5:
+                self.page((0, 2, 4, 3, 1)[event.keyval - Gdk.KEY_1])
+                return True
         if event.keyval == Gdk.KEY_Escape:
             self.close()
             return True

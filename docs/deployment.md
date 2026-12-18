@@ -134,7 +134,7 @@ box-dev-update codex     # 仅更新 Codex CLI
 
 容器内 VS Code 与原有桌面入口一样使用 `--no-sandbox`，不应打开不可信项目或安装不可信扩展。
 
-### Studio 2.0 更新中心
+### Studio 更新中心
 
 Ctrl + Alt + G → 更新中心。刷新版本只读本机，检查开发工具联网查询 Codex / VS Code。确认“更新全部”后依次执行 box-dev-update 和 box-update。进度条表示任务运行中，并非下载百分比；失败后可按组重试。日志位于 ~/.local/state/goldcage-studio/updates.log。
 

@@ -111,6 +111,8 @@
 
 ### 原生 XFCE 与 Studio
 
+- Studio 3.0 的侧栏、概览卡片和命令搜索位于 `studio_shell.py`。窗口沿用原有页面和启动逻辑，搜索操作绑定到已有回调。项目 Git 结果和服务查询结果同时更新对应的首页卡片。
+
 - `studio_services.py` 通过 `ss -H -ltnp` 分别读取当前网络命名空间的 IPv4 和 IPv6 TCP 监听，每次调用超时为 3 秒。Studio 在后台线程查询，回到 GTK 主线程更新列表。仅用户点预览时调用系统默认浏览器。
 
 - 登录时 `studio-setup.desktop` 调用 `box-studio --setup`。`studio_settings.py` 通过会话 D-Bus 操作 Xfconf，记录改动前后的键值；`native_desktop.py` 管理面板、快捷键、窗口行为和终端配色。迁移已有 Studio 配置时保留已选风格。语言和时区不由这些模块设置。

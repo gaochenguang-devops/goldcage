@@ -53,19 +53,14 @@ gio launch "$HOME/Desktop/goldcage-studio.desktop"
 sleep .7
 [[ $(xdotool search --onlyvisible --name '金丝笼 · 工作台' |wc -l) == 1 ]]
 echo "PASS gio single instance"
-click() { xdotool mousemove --window "$id" "$1" "$2" click 1; sleep .65; }
-click 748 30
-click 653 204
-test "$(xfconf-query -c xfwm4 -p /general/box_resize)" = false
-test "$(xfconf-query -c xfwm4 -p /general/box_move)" = false
-click 402 200
-test "$(xfconf-query -c xsettings -p /Net/ThemeName)" = Greybird
-click 745 357
-test "$(xfconf-query -c xfce4-desktop -p /desktop-icons/style)" = 0
-click 741 518
-test "$(xfconf-query -c xfce4-panel -p /panels/panel-1/size)" = 26
-echo "PASS light, swift, focus and restore via UI"
-click 665 30
+xdotool windowactivate --sync "$id" key ctrl+k
+sleep .4
+palette=$(timeout 5 xdotool search --sync --onlyvisible --name "搜索命令" | head -1)
+xdotool windowactivate --sync "$palette"
+xdotool key Escape
+sleep .3
+xdotool windowactivate --sync "$id" key ctrl+1
+echo "PASS command palette keyboard shortcut"
 xdotool windowactivate --sync "$id" key 4
 timeout 5 xdotool search --sync --onlyvisible --class 'xfce4-terminal' |head -1
 echo "PASS key 4 launched terminal"
@@ -78,7 +73,12 @@ for i in {1..40}; do [[ -s "$HOME/codex-launched" ]] && break; sleep .1; done
 grep -qx /workspace/code "$HOME/codex-launched"
 echo "PASS key 5 Codex launcher probe in /workspace/code"
 xdotool windowactivate --sync "$id"
-click 95 436
+xdotool key ctrl+k
+sleep .4
+palette=$(timeout 5 xdotool search --sync --onlyvisible --name "搜索命令" | head -1)
+xdotool windowactivate --sync "$palette"
+xdotool type --delay 40 "$HOME"
+xdotool key Return
 timeout 5 xdotool search --sync --onlyvisible --class 'Thunar' |head -1
 echo "PASS open home directory"
 xdotool windowactivate --sync "$id" key Escape

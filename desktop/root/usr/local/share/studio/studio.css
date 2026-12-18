@@ -1,42 +1,54 @@
 #studio, #studio * {font-family:"Noto Sans", "Noto Sans CJK SC",sans-serif; font-size:14px; color:#f4eded; text-shadow:none; -gtk-icon-shadow:none; box-shadow:none; }
-#studio {background:#17151c;}
-#studio .bar {background:#201c24; border-bottom:1px solid #39303a; padding:12px 22px;}
+#studio {background:#101622;}
 #studio .brand {font-weight:800; font-size:18px;letter-spacing:0.2px;}
 #studio .edition {color:#eabc82;font-size:11px;font-weight:700;letter-spacing:2px;}
-#studio .muted {font-size:12px;color:#b8adbc;}
-#studio .small {font-size:12px; color:#cbc1cd;}
+#studio .muted {font-size:12px;color:#9eadc3;}
+#studio .small {font-size:12px; color:#c1ccdb;}
 #studio .gold {color:#ffd594; font-size:13px;font-weight:600;}
 #studio .title {font-weight:700; font-size:16px;}
-#studio button {background:#25212b; border:1px solid #393440; border-radius:11px; padding:10px 14px; min-height:18px; min-width:0; transition:background 100ms,border-color 100ms;}
-#studio button:hover {background:#342c37;border-color:#ad7d69;}
-#studio button:active {background:#45333a;}
+#studio button {background:#1a2637; border:1px solid #2a394e; border-radius:11px; padding:10px 14px; min-height:18px; min-width:0; transition:background 100ms,border-color 100ms;}
+#studio button:hover {background:#22354e;border-color:#ad7d69;}
+#studio button:active {background:#293c55;}
 #studio button:focus {border-color:#d7a673;outline:none;}
 #studio button.tab {background:transparent;border-color:transparent;padding:6px 16px; border-radius:8px;}
 #studio .tab label {color:#c2b9c7;font-weight:600;}
 #studio .tab:hover {background:#332b35;}
-#studio .tab.active {background:#493239;border-color:#68454a;}
+#studio .tab.active {background:#303b4e;border-color:#6d5b44;}
 #studio .active label {color:#ffdb9f;}
-#studio .hero {background-color:#2d141e;background-image:linear-gradient(to right,#261721 0%,#421925 34%,rgba(63,19,35,0.96) 49%,rgba(69,20,36,0.21) 74%,transparent 100%),url("file:///usr/share/backgrounds/desktop/wallpaper.jpg"); background-size:100% 100%,52% auto; background-repeat:no-repeat;background-position:center,right 42%;border-radius:15px; border:1px solid #653443; padding:13px 24px;}
 #studio .clock {font-size:48px;font-weight:300;letter-spacing:-1px;color:#fff3e3;}
 #studio .date {font-size:13px;color:#f2ccba;}
 #studio .key {font-size:11px;font-weight:600;color:#baaebe;border:1px solid #514857;border-radius:5px;padding:1px 6px;}
-#studio button.app {padding:14px 9px;}
+#studio button.app {padding:12px 7px;}
 #studio .appname {font-size:15px; font-weight:700;}
-#studio .meters {border:1px solid #37313c; border-radius:11px; background:#211e27;padding:14px 17px;}
+#studio .meters {border:1px solid #28394e; border-radius:11px; background:#152031;padding:14px 17px;}
 #studio .value {font-size:13px; font-weight:600;}
-#studio progressbar trough,#studio progressbar progress {border:none; min-height:5px;border-radius:3px;background:#423a47;}
+#studio progressbar trough,#studio progressbar progress {border:none; min-height:5px;border-radius:3px;background:#2c394d;}
 #studio progressbar progress {background:#f2bb79;}
 #studio .mint progress {background:#7bcdbc;}
 #studio .lilac progress {background:#b3a1ee;}
-#studio .status {background:#1e1b23; border-top:1px solid #332d38; padding:9px 22px;}
+#studio .status {background:#121c29; border-top:1px solid #243247; padding:9px 22px;}
 #studio .line {background:#39323d; min-width:1px;}
-#studio .selected {background:#422c35;border-color:#c28b64;}
+#studio .selected {background:#2b3848;border-color:#c28b64;}
 #studio .normal {color:#8ed8bd; font-weight:600; font-size:12px;}
 #studio .warning {color:#ffb596; font-size:12px;}
 #studio viewport {background:transparent;}
 #studio scrollbar slider {background:#6b5967;min-width:5px;}
-#studio .console {background:#1f1c25; border:1px solid #403849; border-radius:12px; padding:12px;}
+#studio .console {background:#121b29; border:1px solid #334256; border-radius:12px; padding:12px;}
 #studio .console label {font-family:monospace; font-size:12px; color:#ace2d0;}
-#studio .primary {background:#483039;color:#ffdda8;border-color:#906648;}
-#studio .primary:hover {background:#67404c;}
+#studio .primary {background:#34435a;color:#ffdda8;border-color:#906648;}
+#studio .primary:hover {background:#42536b;}
 #studio button:disabled {opacity:0.55;}
+#studio .hero {background-color:#0f2036;background-image:linear-gradient(to right,#102338 0%,rgba(15,34,56,0.96) 31%,rgba(14,29,49,0.06) 76%),url("../../../share/backgrounds/desktop/moonlit-goldcage.png");background-size:100% 100%,72% auto;background-repeat:no-repeat;background-position:center,right 34%;border:1px solid #354862;border-radius:15px;padding:12px 23px;}
+#studio .sidebar {background:#131d2b;border-right:1px solid #2b384b;padding:22px 12px;}
+#studio .sidebar .brand {color:#ffe1ab;padding:0 12px;}
+#studio .sidebar .edition {padding:0 12px 12px;}
+#studio .sidebar button {padding:11px 12px;}
+#studio .sidebar button.search {margin-bottom:14px;background:#101823;}
+#studio .sidebar button.search label {font-size:12px;color:#b1c1d8;}
+#studio button.summary {padding:12px 16px;}
+#studio entry, #studio list {background:#152031;color:#f7f8fb;}
+#studio entry {border:1px solid #a0865c;padding:9px;border-radius:8px;}
+#studio list row {padding:10px 14px;}
+#studio list row:selected {background:#354964;}
+#studio list row:hover {background:#263953;}
+#studio.compact button.app .appname {font-size:12px;}
