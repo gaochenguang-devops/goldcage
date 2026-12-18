@@ -13,6 +13,8 @@ docker run --rm --network none --memory 128m --user 1000:1000 \
     echo "PASS unprivileged writes to fresh volumes"
   '
 docker build --network none -t goldcage-fastbuild-dev:tests ./tools/desktop-test
+docker run --rm --network none --memory 128m --user 1000:1000 \
+  --entrypoint /usr/bin/python3 goldcage-fastbuild-dev:tests -B tools/desktop-test/doctor.py
 docker run --rm --network none --cpus 2 --memory 2g --pids-limit 512 \
   --shm-size 256m --security-opt no-new-privileges --cap-drop ALL \
   --entrypoint /usr/bin/timeout goldcage-fastbuild-dev:tests 120 bash -ec '

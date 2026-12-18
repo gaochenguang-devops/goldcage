@@ -1,0 +1,92 @@
+#!/usr/bin/python3
+"""Read-only GoldCage developer diagnostics."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def session_ready():
+    try:
+        result = subprocess.run(
+            ["/usr/local/bin/box-ready", "--session"], timeout=5,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def diagnose(home, workspace):
+    checks = []
+
+    def add(key, label, status, detail):
+        checks.append(dict(id=key, label=label, status=status, detail=detail))
+
+    # Do not execute user-provided binaries or read credentials.
+    for tool, label in (("git", "Git"), ("code", "VS Code"), ("codex", "Codex CLI"),
+                        ("node", "Node.js"), ("claude", "Claude Code")):
+        if shutil.which(tool, path=str(home / ".local/bin") + os.pathsep + os.environ.get("PATH", "")):
+            add(tool, label, "ok", "已找到可执行文件")
+        elif tool == "claude":
+            add(tool, label, "info", "可选，运行 box-claude-code 按提示安装")
+        elif tool == "node":
+            add(tool, label, "info", "可选，按项目要求安装 Node.js")
+        else:
+            add(tool, label, "error", "未找到命令，请检查 PATH 和镜像安装")
+    vscode = Path("/opt/vscode/bin/code")
+    override = home / ".local/lib/vscode/bin/code"
+    if not any(p.is_file() and os.access(p, os.X_OK) for p in (override, vscode)):
+        add("vscode_backend", "VS Code 安装", "error", "启动脚本找不到编辑器，请重新安装 VS Code")
+
+    for key, label, folder in (("home", "用户目录", home), ("workspace", "代码目录", workspace)):
+        if not folder.is_dir():
+            add(key, label, "error", "目录不存在或无法访问，请检查挂载")
+        elif not os.access(folder, os.R_OK | os.W_OK | os.X_OK):
+            add(key, label, "error", "权限不足，请检查挂载模式和目录所有者")
+        else:
+            add(key, label, "ok", "通过读写和进入权限检查")
+            try:
+                free = shutil.disk_usage(folder).free / 2**30
+            except OSError:
+                add(key + "_disk", label + "空间", "warn", "无法获取剩余空间，请运行 df -h")
+            else:
+                hint = "，请清理或扩容" if free < 2 else ""
+                add(key + "_disk", label + "空间", "warn" if free < 2 else "ok",
+                    f"剩余 {free:.2f} GiB{hint}")
+    if os.geteuid() == 0:
+        add("user", "运行身份", "warn", "root 可能掩盖权限问题，请以桌面用户运行")
+    if session_ready():
+        add("session", "桌面会话", "ok", "通过 box-ready --session")
+    else:
+        add("session", "桌面会话", "warn", "请等待桌面启动后在桌面终端运行 box-ready --session")
+    if (home / ".config/claude-vm-hostrun/env").is_file():
+        add("hostrun", "宿主机连接", "info", "已找到配置，未发起 SSH 连接")
+    else:
+        add("hostrun", "宿主机连接", "info", "可选，未找到默认配置")
+    return checks
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GoldCage 开发工具")
+    doctor = parser.add_subparsers(required=True).add_parser("doctor", help="离线检查开发环境")
+    doctor.add_argument("--json", action="store_true", help="输出 JSON")
+    args = parser.parse_args()
+    checks = diagnose(Path.home(), Path("/workspace/code"))
+    errors = sum(c["status"] == "error" for c in checks)
+    warnings = sum(c["status"] == "warn" for c in checks)
+    if args.json:
+        print(json.dumps(dict(errors=errors, warnings=warnings, checks=checks), ensure_ascii=False))
+    else:
+        names = dict(ok="通过", error="错误", warn="提醒", info="信息")
+        for c in checks:
+            print(f"[{names[c['status']]}] {c['label']}  {c['detail']}")
+        print(f"共 {errors} 项错误，{warnings} 项提醒")
+    return int(errors > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

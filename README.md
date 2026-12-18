@@ -212,6 +212,7 @@ http://127.0.0.1:3000
 | 停止桌面（同上） | — | 双击 `mac/stop.command` | 双击 `windows\stop.bat` | `docker compose stop` |
 | **新建一套（多开）** | — | 双击 `mac/new-instance.command` | — | 见下文"一机多开" |
 | **一键升级 Claude 全家桶** | 双击桌面 **`Update Claude`** | 双击 `mac/update.command` | 双击 `windows\update.bat` | `docker compose exec -u root desktop box-update` |
+| 开发环境诊断 | 桌面终端运行 `gc doctor` | — | — | `docker compose exec -u abc desktop gc doctor --json` |
 | 隐私与网络出口自检 | 终端运行 `box-check` | 双击 `mac/check.command` | 双击 `windows\check.bat` | `docker compose exec -u root desktop box-check` |
 | 修改共享 / 数据目录 | — | 双击 `mac/config.command` | 双击 `windows\config.bat` | 编辑 `.env` |
 | 更新镜像：更新了项目代码、改了 `desktop/` 后，或者想换上最新的底座（平时启动不会自动更新） | — | 双击 `mac/rebuild.command`（命名卷自动备份，`DATA_DIR` 需自行备份；有旧镜像时可回滚；`--check` 构建并检查但不停止桌面） | 双击 `windows\rebuild.bat`（备份并校验 `/config`，切换失败时尝试恢复旧镜像） | `docker compose build --pull` 后 `docker compose up -d` |
@@ -219,6 +220,16 @@ http://127.0.0.1:3000
 Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command work`、`mac/rebuild.command --check work`。命令行方式操作某一套时，加上项目名和它的 env 文件：`docker compose -p goldcage-work --env-file .env --env-file instances/work/.env <命令>`。
 
 ---
+
+## 开发环境诊断
+
+在新版桌面终端运行 `gc doctor`，可检查 Git、VS Code 和 Codex 命令是否可用，查看用户目录和代码目录的权限、剩余空间以及 XFCE 会话状态。未升级镜像时，在项目根目录运行 `python3 desktop/root/usr/local/bin/gc doctor`。请用日常开发账号运行，避免 root 权限掩盖目录问题。
+
+- **错误**表示缺少必要命令或目录权限不足。目录检查使用系统权限查询，不会创建测试文件。
+- **提醒**包括剩余空间低于 2 GiB、以 root 运行或桌面会话未就绪。会话问题可用 `box-ready --session` 进一步定位。
+- **信息**包括可选工具安装情况和 hostrun 默认配置是否存在。诊断不联网、不执行安装器、不验证账号登录或 SSH 连通性。
+
+自动化脚本可使用 `gc doctor --json` 读取 `errors`、`warnings` 和 `checks`。每条检查包含 `id`、`label`、`status`、`detail`。存在错误时退出码为 1，只有提醒或信息时为 0。
 
 ## 一机多开（多个账号）
 
