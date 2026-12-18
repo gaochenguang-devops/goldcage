@@ -27,6 +27,27 @@ assert window.get_size()[0] <= area.width and window.get_size()[1] <= area.heigh
 assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
 assert window.stack.get_visible_child_name() == "0"
 assert window.project_summary.get_text()
+assert window.project_summary.is_ancestor(window.stack.get_visible_child())
+assert window.quick_services.is_ancestor(window.stack.get_visible_child())
+trend = window.meters[0][2]
+for i in range(52):
+    trend.sample(i / 50)
+assert len(trend.values) == 48 and trend.values[-1] == 1
+assert trend.get_pixbuf().get_width() == 96
+trend.sample(None)
+assert not trend.values and trend.get_pixbuf() is None
+first = Path.home() / "first project"
+first.mkdir()
+window.remember(str(first))
+window.remember(str(Path.home()))
+window.other_projects.get_children()[0].clicked()
+assert window.paths.get_active_id() == str(first)
+assert window.stack.get_visible_child_name() == "0"
+listener = ui["services"].Listener
+window.show_services([listener("127.0.0.1", port, "test") for port in (3000, 8000, 8000, 8001, 8002, 8003)])
+links = window.quick_services.get_children()
+assert len(links) == 3 and ":8000" in links[0].get_tooltip_text()
+print("PASS Studio 3.5 trend history, project selection and service shortcuts")
 window.notes_button.clicked()
 tick()
 assert window.stack.get_visible_child_name() == "5"

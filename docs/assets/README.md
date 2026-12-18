@@ -22,4 +22,4 @@
 
 `release-notes.png` 为 v2.1.0 工作台「更新记录」页面的隔离测试截图。
 
-`studio-day.png` 与 `studio-dusk.png` 来自 v2.2.0 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。
+`studio-day.png` 与 `studio-dusk.png` 来自 v2.3.0 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。

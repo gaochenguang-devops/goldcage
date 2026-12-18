@@ -1,5 +1,5 @@
 """Navigation, overview and keyboard command palette for GoldCage Studio."""
-from gi.repository import Gdk, GObject, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, GLib, GObject, Gtk, Pango
 
 PAGES = (
     ("工作台", "go-home-symbolic", "home dashboard"),
@@ -51,11 +51,13 @@ def sidebar(window):
     brand = text("GoldCage", "brand")
     captions.append(brand)
     bar.add(brand)
-    version = text("STUDIO  3.0", "edition")
+    version = text("STUDIO  3.5", "edition")
     captions.append(version)
     bar.add(version)
     window.search_button = item("搜索   Ctrl K", "edit-find-symbolic", window.search, "search")
-    bar.add(window.search_button)
+    section = text("工作空间", "edition")
+    captions.append(section)
+    bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
                    for i, (name, symbol, _) in enumerate(PAGES)]
     for index in (0, 2, 4):
@@ -67,21 +69,41 @@ def sidebar(window):
     return bar
 
 
-def overview(window):
-    line = Gtk.Box(spacing=10, homogeneous=True)
-    for name, index, attr in (("项目", 2, "project_summary"), ("本地服务", 4, "service_summary")):
-        card = Gtk.Button()
-        card.get_style_context().add_class("summary")
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        col.add(text(name + "   →", "gold"))
-        value = text("读取中…", "small")
-        value.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-        setattr(window, attr, value)
-        col.add(value)
-        card.add(col)
-        card.connect("clicked", lambda _, i=index: window.page(i))
-        line.add(card)
-    return line
+class Trend(Gtk.Image):
+    """Plot the last 48 readings on a fixed 0–100% scale."""
+    def __init__(self, color):
+        super().__init__()
+        self.color = color
+        self.values = []
+        self.set_size_request(96, 30)
+        self.set_halign(Gtk.Align.END)
+
+    def sample(self, value):
+        if value is None:
+            self.values.clear()
+            self.clear()
+            return
+        self.values.append(max(0, min(1, value)))
+        self.values = self.values[-48:]
+        pixels = bytearray(96 * 30 * 4)
+        rgb = bytes.fromhex(self.color[1:])
+        previous = None
+        count = len(self.values)
+        for x in range(0 if count > 1 else 94, 96):
+            position = x * (count - 1) / 95
+            i = int(position)
+            fraction = self.values[i]
+            if i + 1 < count:
+                fraction += (self.values[i + 1] - fraction) * (position - i)
+            y = 28 - round(26 * fraction)
+            top, bottom = sorted((previous if previous is not None else y, y))
+            for line in range(top - 1, 30):
+                offset = (line * 96 + x) * 4
+                pixels[offset:offset+3] = rgb
+                pixels[offset+3] = 255 if line <= bottom else 38
+            previous = y
+        self.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_bytes(
+            GLib.Bytes.new(bytes(pixels)), GdkPixbuf.Colorspace.RGB, True, 8, 96, 30, 384))
 
 
 class Palette(Gtk.Window):

@@ -89,7 +89,7 @@ class Resources:
         current = (time.monotonic(), int(usage["usage_usec"]))
         previous, self.last = self.last, current
         if previous is None:
-            return "采样中", 0
+            return "采样中", None
         load = (current[1] - previous[1]) / ((current[0] - previous[0]) * 1e6 * cores)
         return f"{min(load, 1):.1%}", load
 
@@ -97,7 +97,7 @@ class Resources:
         used = int(self.read("memory.current"))
         limit = self.read("memory.max")
         if limit == "max":
-            return f"{used / 2**30:.1f} GiB", 0
+            return f"{used / 2**30:.1f} GiB", None
         return f"{used / 2**30:.1f} / {int(limit) / 2**30:g} GiB", used / int(limit)
 
     def disk(self):
@@ -118,7 +118,7 @@ class Studio(Gtk.ApplicationWindow):
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css))
         monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
         area = monitor.get_workarea()
-        self.set_default_size(min(area.width - 32, 1060), min(area.height - 50, 650))
+        self.set_default_size(min(area.width - 32, 1160), min(area.height - 50, 790))
         self.connect("key-press-event", self.key)
         base = row(0, True)
         self.add(base)
@@ -133,7 +133,20 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.set_border_width(22)
         self.stack.set_homogeneous(False)
         self.scroll.add(self.stack)
-        fill(body, self.scroll)
+        main = row(0, True)
+        fill(body, main)
+        toolbar = styled(row(10), "toolbar")
+        self.heading = label("", "title")
+        fill(toolbar, self.heading)
+        toolbar.add(self.search_button)
+        self.theme_switch = button("", self.toggle_theme, "mode-switch")
+        self.theme_switch.set_tooltip_text("切换白天和夜晚模式 · Ctrl + D")
+        toolbar.add(self.theme_switch)
+        version = self.releases[0][0].split()[0] if self.releases else ""
+        self.notes_button = button(version + " · 更新记录", lambda: self.page(5), "tab")
+        toolbar.add(self.notes_button)
+        main.add(toolbar)
+        fill(main, self.scroll)
         self.stack.add_named(self.dashboard(), "0")
         self.stack.add_named(self.options(), "1")
         self.stack.add_named(self.projects(), "2")
@@ -145,9 +158,6 @@ class Studio(Gtk.ApplicationWindow):
         self.message = label("", "muted")
         self.message.set_ellipsize(Pango.EllipsizeMode.END)
         fill(footer, self.message)
-        self.theme_switch = button("", self.toggle_theme, "mode-switch")
-        self.theme_switch.set_tooltip_text("切换白天和夜晚模式 · Ctrl + D")
-        footer.add(self.theme_switch)
         self.display_info = label("", "muted")
         footer.add(self.display_info)
         base.add(footer)
@@ -186,19 +196,30 @@ class Studio(Gtk.ApplicationWindow):
     def dashboard(self):
         page = row(10, True)
         hero = styled(row(1, True), "hero")
-        hero.add(label("G O L D C A G E    /    金 丝 笼", "gold"))
         self.clock = label("", "clock")
         self.date = label("", "date")
         hero.add(self.clock)
         hero.add(self.date)
         page.add(hero)
-        page.add(shell.overview(self))
+        self.resources = res = Resources()
+        self.meters = []
+        meters = row(10, homogeneous=True)
+        for title, metric, color in [("CPU", res.cpu, "#db9d38"), ("内存", res.memory, "#24ae88"),
+                                     ("数据盘", res.disk, "#9982ed")]:
+            box = styled(row(2, True), "meters")
+            names = row()
+            fill(names, label(title, "small"))
+            trend = shell.Trend(color)
+            names.add(trend)
+            box.add(names)
+            value = label("—", "value")
+            box.add(value)
+            meters.add(box)
+            self.meters.append((metric, value, trend))
+        page.add(meters)
         top = row()
         fill(top, label("快速启动", "title"))
         top.add(label(f"按 1 – {len(APPS)} 启动应用", "muted"))
-        version = self.releases[0][0].split()[0] if self.releases else ""
-        self.notes_button = button(version + " · 更新记录", lambda: self.page(5), "tab")
-        top.add(self.notes_button)
         page.add(top)
         self.order_file = prefs.STATE / "app-order"
         if self.order_file.is_file():
@@ -207,26 +228,48 @@ class Studio(Gtk.ApplicationWindow):
                 APPS.sort(key=lambda a: order.index(a[0]))
         cards = row(8, homogeneous=True)
         for i, (name, desc, symbol, _) in enumerate(APPS):
-            card = row(9, True)
-            line = row()
-            line.add(icon(symbol, 29))
-            fill(line, label(""))
-            num = label(str(i + 1), "key")
-            num.set_valign(Gtk.Align.START)
-            line.add(num)
-            card.add(line)
-            names = row(1, True)
+            card = row(5)
+            card.add(icon(symbol, 23))
             caption = label(name, "appname")
             caption.set_ellipsize(Pango.EllipsizeMode.END)
-            names.add(caption)
-            names.add(label(desc, "muted"))
-            card.add(names)
+            fill(card, caption)
+            num = label(str(i + 1), "key")
+            card.add(num)
             tile = button(card, lambda name=name: self.launch(next(i for i,a in enumerate(APPS) if a[0] == name)), "app")
             tile.number = num
             tile.set_tooltip_text(name + " · 右键移到首位 · 数字键跟随顺序")
             tile.connect("button-press-event", self.move_first, cards)
             cards.add(tile)
         page.add(cards)
+        panels = row(10, homogeneous=True)
+        project = styled(row(6, True), "meters panel")
+        header = row()
+        fill(header, label("最近项目", "title"))
+        header.add(button("所有项目  →", lambda: self.page(2)))
+        project.add(header)
+        self.project_summary = label("读取中…", "gold")
+        self.project_summary.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        project.add(self.project_summary)
+        self.other_projects = row(4, True)
+        fill(project, self.other_projects)
+        actions = row(4)
+        for title in ("VS Code", "Codex", "Claude Code", "终端"):
+            fill(actions, button(title, lambda t=title: self.project_action(t)))
+        project.add(actions)
+        panels.add(project)
+        services_panel = styled(row(6, True), "meters panel")
+        header = row()
+        fill(header, label("本地服务", "title"))
+        header.add(button("刷新", self.refresh_services))
+        header.add(button("全部  →", lambda: self.page(4)))
+        services_panel.add(header)
+        self.service_summary = label("", "small")
+        self.service_summary.set_ellipsize(Pango.EllipsizeMode.END)
+        services_panel.add(self.service_summary)
+        self.quick_services = row(4, True)
+        services_panel.add(self.quick_services)
+        panels.add(services_panel)
+        page.add(panels)
         page.add(label("常用目录", "title"))
         folders = row(12, homogeneous=True)
         for title, path in FOLDERS:
@@ -237,22 +280,6 @@ class Studio(Gtk.ApplicationWindow):
             b.set_tooltip_text(str(path))
             folders.add(b)
         page.add(folders)
-        meters = styled(row(18, homogeneous=True), "meters")
-        self.resources = res = Resources()
-        self.meters = []
-        for title, metric, style in [("CPU", res.cpu, ""), ("内存", res.memory, "mint"),
-                                     ("数据盘", res.disk, "lilac")]:
-            box = row(8, True)
-            names = row()
-            fill(names, label(title, "small"))
-            value = label("—", "value", 1)
-            names.add(value)
-            box.add(names)
-            meter = styled(Gtk.ProgressBar(), style)
-            box.add(meter)
-            meters.add(box)
-            self.meters.append((metric, value, meter))
-        page.add(meters)
         self.net = label("", "small")
         self.previous = None
         self.samples = []
@@ -450,6 +477,19 @@ class Studio(Gtk.ApplicationWindow):
         if self.stack.get_visible_child_name() not in ("0", "2"):
             return
         self.populate_trees([])
+        self.project_summary.set_text(path or "选择项目")
+        for child in self.other_projects.get_children():
+            child.destroy()
+        for other in self.recent:
+            if other != path and Path(other).is_dir():
+                caption = label(Path(other).name or other, "small")
+                caption.set_ellipsize(Pango.EllipsizeMode.END)
+                switch = button(caption, lambda p=other: self.paths.set_active_id(p))
+                switch.set_tooltip_text(other)
+                self.other_projects.add(switch)
+                if len(self.other_projects.get_children()) == 2:
+                    break
+        self.other_projects.show_all()
         self.git_state.set_text("正在读取 Git 状态…")
         self.git_state.set_tooltip_text(None)
 
@@ -645,6 +685,8 @@ class Studio(Gtk.ApplicationWindow):
         self.refresh_button.set_sensitive(True)
         for child in self.service_rows.get_children():
             child.destroy()
+        for child in self.quick_services.get_children():
+            child.destroy()
         if items is None:
             self.service_summary.set_text("读取失败，点击重试")
             self.service_count.set_text("读取失败，请检查 ss 命令")
@@ -653,7 +695,16 @@ class Studio(Gtk.ApplicationWindow):
         ports = sorted({s.port for s in items})
         summary = "  ".join(f":{port}" for port in ports[:5])
         self.service_summary.set_text(f"{len(ports)} 个端口    {summary}" if ports else "没有 TCP 监听")
+        shown = set()
         for item in items:
+            url = item.preview_url(self.protocol.get_active_text().lower())
+            if url and item.port not in shown and item.port not in (3000, 3001) and len(shown) < 3:
+                shown.add(item.port)
+                title = label(f":{item.port}    {item.process}    ↗", "small")
+                title.set_ellipsize(Pango.EllipsizeMode.END)
+                preview = button(title, lambda s=item: self.open_service(s, "预览"))
+                preview.set_tooltip_text(url)
+                self.quick_services.add(preview)
             line = styled(row(10), "meters")
             line.add(label(str(item.port), "gold"))
             address = label(item.address, "small")
@@ -671,6 +722,7 @@ class Studio(Gtk.ApplicationWindow):
                     control.set_tooltip_text("只支持回环地址或监听所有接口的服务")
                 line.add(control)
             self.service_rows.add(line)
+        self.quick_services.show_all()
         self.service_rows.show_all()
         return False
 
@@ -804,6 +856,7 @@ class Studio(Gtk.ApplicationWindow):
         self.note("任务失败，可查看日志后重试" if failed else "任务结束，请查看版本及输出", failed)
 
     def page(self, index):
+        self.heading.set_text(shell.PAGES[index][0])
         if index in (0, 4):
             self.refresh_services()
         if index == 3:
@@ -915,19 +968,20 @@ class Studio(Gtk.ApplicationWindow):
             return True
         self.traffic()
         now = datetime.now()
-        self.clock.set_text(now.strftime("%H:%M"))
-        self.date.set_text(f"{now.month} 月 {now.day} 日   星期{'一二三四五六日'[now.weekday()]}     /     " +
+        greeting = "早上好" if now.hour < 12 else "下午好" if now.hour < 18 else "晚上好"
+        self.clock.set_text(greeting + "，开发者")
+        self.date.set_text(f"{now.month} 月 {now.day} 日   星期{'一二三四五六日'[now.weekday()]}    |    {now:%H:%M}  " +
                            now.astimezone().tzname())
         root = self.get_screen().get_root_window().get_geometry()
         scale = self.get_scale_factor()
         self.display_info.set_text(f"{root.width*scale} × {root.height*scale}    /    {scale}×")
-        for metric, label_, bar in self.meters:
+        for metric, label_, trend in self.meters:
             try:
                 text, fraction = metric()
             except (ValueError, IndexError, KeyError, OSError, ZeroDivisionError):
-                text, fraction = "不可用", 0
+                text, fraction = "不可用", None
             label_.set_text(text)
-            bar.set_fraction(max(0, min(1, fraction)))
+            trend.sample(fraction)
         return True
 
 

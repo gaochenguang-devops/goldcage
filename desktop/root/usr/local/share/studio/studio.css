@@ -70,3 +70,15 @@
 #studio .theme-preview.day label {color:#243b59;}
 #studio .theme-preview.day .muted {color:#485e76;}
 #studio button.selected {border-color:#f1bf75;background:#293c55;}
+
+#studio .toolbar {padding:9px 22px;border-bottom:1px solid #28394e;}
+#studio .toolbar button {padding:6px 12px;}
+#studio .toolbar .search {padding:6px 24px;}
+#studio .clock {font-size:28px;font-weight:700;letter-spacing:0;}
+#studio .hero {padding:19px 24px;}
+#studio .meters {padding:10px 14px;}
+#studio .panel button {padding:5px 6px;}
+#studio .panel button label {font-size:12px;}
+#studio .appname {font-size:13px;}
+#studio.compact .panel button {padding:5px 3px;}
+#studio.compact .meters {padding:8px;}
