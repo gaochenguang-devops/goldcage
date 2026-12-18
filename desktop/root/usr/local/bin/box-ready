@@ -22,7 +22,7 @@ def image():
                  'xfwm4', 'xfconf-query', 'xfdesktop', 'xev', 'xwininfo', 'xrandr',
                  'xmodmap', 'pgrep', 'thunar', 'flock', 'stdbuf', 'timeout'):
         require(shutil.which(tool), 'missing command: ' + tool)
-    for name in ('box-claude-code', 'code', 'box-dev-update', 'box-launchers', 'box-codex', 'box-studio', 'desktop-resize-watch'):
+    for name in ('hostrun', 'box-hostrun-setup', 'box-claude-code', 'code', 'box-dev-update', 'box-launchers', 'box-codex', 'box-studio', 'desktop-resize-watch'):
         file = BIN / name
         require(os.access(file, os.X_OK), file)
         if name in ('box-studio', 'box-dev-update'):

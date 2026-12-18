@@ -49,6 +49,14 @@ box-studio --uninstall
 
 ## 回归测试
 
+### 构建并在临时容器中验证
+
+在项目根目录运行 `sh tools/desktop-test/check-image.sh`。如果通过 hostrun 调用 Docker，且桥接容器能读取当前项目，运行 `hostrun sh tools/desktop-test/check-image.sh`。
+
+脚本使用 Dockerfile 默认构建参数，更新本地的 `goldcage-fastbuild-dev:check` 和 `goldcage-fastbuild-dev:tests` 两个开发标签。构建可能需要联网。测试阶段使用镜像内安装的脚本和资源，跳过桌面容器的常规启动流程，在独立 X 显示上运行以下两套测试。临时容器禁用网络，不挂载宿主机目录或现有数据卷，限用 2 核和 2 GiB 内存，120 秒超时，结束后自动删除。此流程不验证浏览器串流或完整 Compose 启动。
+
+### 单独验证工作区中的脚本
+
 在更新后的桌面容器、项目根目录运行。需要 xauth、xdotool、desktop-file-utils 和 Selkies 自带的 Xvfb。脚本仅用于测试，使用临时 HOME、独立 D-Bus 和私有 X 显示。不要在主会话直接运行 smoke.sh 或 settings.py。
 
 ```bash

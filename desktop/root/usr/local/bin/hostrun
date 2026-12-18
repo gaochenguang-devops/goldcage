@@ -71,7 +71,7 @@ action=$1; name=${2:--}
 EXT='(sh|out|err|log|exit|meta|in)'
 nl=$'\n'
 
-dec() { [[ -z $1 || $1 == - ]] && return 0; print -rn -- "$1" | base64 --decode }
+dec() { [[ -z $1 || $1 == - ]] && return 0; print -rn -- "$1" | base64 -d }
 have_tmux() { command -v tmux >/dev/null 2>&1 }
 running() { have_tmux && $TM has-session -t "=$1" 2>/dev/null }
 known() { [[ -f $J/$1.meta || -f $J/$1.log || -f $J/$1.out ]] }
@@ -119,7 +119,7 @@ typeset -A OFF
 emit() {
   local f=$1 fd=$2 sz off=${OFF[$1]:-1}
   [[ -f $f ]] || return 0
-  sz=$(stat -f %z $f 2>/dev/null) || return 0
+  sz=$(wc -c < "$f" 2>/dev/null) || return 0
   (( sz >= off )) || return 0
   if (( fd == 2 )); then tail -c +$off $f | head -c $(( sz - off + 1 )) >&2
   else tail -c +$off $f | head -c $(( sz - off + 1 )); fi
@@ -258,7 +258,7 @@ remote() {
   local nflag="" mode=$1; shift
   [ "$mode" = n ] && nflag="-n"
   # shellcheck disable=SC2029,SC2086
-  ssh $nflag "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $REMOTE_B64 | base64 --decode)\" hostjob $*"
+  ssh $nflag "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $REMOTE_B64 | base64 -d)\" hostjob $*"
 }
 
 # 退出码 255 可能是连不上宿主机：确认一下，给出明确的提示
@@ -852,7 +852,7 @@ if [ $tty -eq 1 ]; then
   job_b64=$(printf '%s' "cd -- $(q "$hdir") || exit 97
 $cmd" | base64 | tr -d '\n')
   # shellcheck disable=SC2029
-  ssh -t "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $job_b64 | base64 --decode)\""
+  ssh -t "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $job_b64 | base64 -d)\""
   exit $?
 fi
 
@@ -887,7 +887,7 @@ trap on_term TERM HUP
 # ssh 放到后台再 wait：这样收到信号时 trap 能立刻执行，不用等 ssh 结束。<&0 让后台的 ssh 仍然读得到标准输入
 nflag=""; [ "$stdin_mode" = n ] && nflag="-n"
 # shellcheck disable=SC2029,SC2086
-ssh $nflag "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $REMOTE_B64 | base64 --decode)\" hostjob run $name fg $(b64 "$hdir") $(b64 "$cmd") $(b64 "$VM_NAME")" <&0 &
+ssh $nflag "$HOST_ALIAS" "exec zsh -c \"\$(printf %s $REMOTE_B64 | base64 -d)\" hostjob run $name fg $(b64 "$hdir") $(b64 "$cmd") $(b64 "$VM_NAME")" <&0 &
 SSH_PID=$!
 wait "$SSH_PID"; rc=$?
 trap - INT TERM HUP
