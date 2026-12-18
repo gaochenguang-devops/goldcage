@@ -359,13 +359,12 @@ class Studio(Gtk.ApplicationWindow):
     def projects(self):
         page = row(14, True)
         page.add(label("项目空间", "title"))
-        self.paths = Gtk.ComboBoxText()
+        self.paths = shell.Choice()
         self.history = prefs.STATE / "projects.txt"
         self.favorites_file = prefs.STATE / "favorites.txt"
         self.favorites = projects.load_paths(self.favorites_file)
         self.recent = [p for p in projects.load_paths(self.history) if Path(p).is_dir()][:10]
         self.revision = 0
-        self.paths.get_cells()[0].set_property("ellipsize", Pango.EllipsizeMode.MIDDLE)
         self.paths.connect("changed", lambda _: self.project_changed())
         line = row()
         fill(line, self.paths)
@@ -382,8 +381,7 @@ class Studio(Gtk.ApplicationWindow):
         self.tree_busy = False
         tree_line = row()
         tree_line.add(label("Git 工作树", "small"))
-        self.tree_paths = Gtk.ComboBoxText()
-        self.tree_paths.get_cells()[0].set_property("ellipsize", Pango.EllipsizeMode.MIDDLE)
+        self.tree_paths = shell.Choice()
         fill(tree_line, self.tree_paths)
         self.switch_tree = button("切换", self.switch_worktree)
         self.new_tree = button("新建工作树", self.create_worktree)
@@ -592,9 +590,9 @@ class Studio(Gtk.ApplicationWindow):
         fill(header, label("本地服务", "title"))
         self.service_count = label("", "muted")
         header.add(self.service_count)
-        self.protocol = Gtk.ComboBoxText()
+        self.protocol = shell.Choice(compact=True)
         for scheme in ("HTTP", "HTTPS"):
-            self.protocol.append_text(scheme)
+            self.protocol.append(scheme, scheme)
         self.protocol.set_active(0)
         header.add(self.protocol)
         self.refresh_button = button("刷新", self.refresh_services, "primary")

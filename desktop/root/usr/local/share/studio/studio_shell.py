@@ -1,5 +1,5 @@
 """Navigation, overview and keyboard command palette for GoldCage Studio."""
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, GObject, Gtk, Pango
 
 PAGES = (
     ("工作台", "go-home-symbolic", "home dashboard"),
@@ -186,3 +186,84 @@ def changelog(entries):
             card.add(item)
         page.add(card)
     return page
+
+
+class Choice(Gtk.Button):
+    """Open on completed clicks so the opening release cannot select a row."""
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_LAST, None, ())}
+
+    def __init__(self, compact=False):
+        super().__init__()
+        self.active = None
+        self.options = []
+        self.caption = text("请选择")
+        if not compact:
+            self.caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        line = Gtk.Box(spacing=8)
+        line.pack_start(self.caption, True, True, 0)
+        line.add(glyph("pan-down-symbolic"))
+        self.add(line)
+        self.popup = Gtk.Popover.new(self)
+        self.popup.set_position(Gtk.PositionType.BOTTOM)
+        self.popup.set_name("studio")
+        self.popup.set_modal(True)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_max_content_height(240)
+        scroll.set_propagate_natural_height(True)
+        self.popup.add(scroll)
+        self.rows = Gtk.ListBox()
+        self.rows.set_activate_on_single_click(True)
+        self.rows.connect("row-activated", self.choose)
+        scroll.add(self.rows)
+        self.connect("clicked", self.open_list)
+        self.connect("destroy", lambda *_: self.popup.destroy())
+
+    def open_list(self, *_):
+        if not self.options:
+            return
+        self.popup.set_size_request(max(135, self.get_allocated_width()), -1)
+        self.popup.show_all()
+        self.popup.popup()
+        current = self.rows.get_row_at_index(self.active or 0)
+        self.rows.select_row(current)
+        current.grab_focus()
+
+    def choose(self, _, row):
+        index = row.get_index()
+        self.popup.popdown()
+        self.set_active(index)
+
+    def append(self, key, title):
+        self.options.append((key, title))
+        caption = text(title)
+        caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        caption.set_tooltip_text(title)
+        self.rows.add(caption)
+
+    def remove_all(self):
+        self.popup.popdown()
+        self.options.clear()
+        self.active = None
+        self.caption.set_text("—")
+        for row in self.rows.get_children():
+            row.destroy()
+
+    def get_active_id(self):
+        return self.options[self.active][0] if self.active is not None else None
+
+    def get_active_text(self):
+        return self.options[self.active][1] if self.active is not None else None
+
+    def set_active_id(self, key):
+        for index, (value, _) in enumerate(self.options):
+            if key == value:
+                self.set_active(index)
+                return True
+        return False
+
+    def set_active(self, index):
+        if index != self.active and 0 <= index < len(self.options):
+            self.active = index
+            self.caption.set_text(self.get_active_text())
+            self.emit("changed")
