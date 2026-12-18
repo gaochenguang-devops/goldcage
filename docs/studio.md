@@ -70,7 +70,8 @@ bash tools/desktop-test/isolate.sh bash tools/desktop-test/smoke.sh
 
 - 首页右键卡片移到首位，数字键跟随新顺序。VS Code、Chrome、Claude 优先尝试激活已显示的同类窗口。底栏在 Codex 后新增 VS Code，检测到用户重排时不改布局。
 - 网络曲线显示 eth0 收发合计的最近 24 个采样点，相对峰值缩放，不代表代理可用性。
-- 项目页可选目录，用 VS Code、Codex、Claude Code、终端或文件管理器打开，也能复制路径。最近十个目录保存于 ~/.local/state/goldcage-studio/projects.txt。
+- 项目页可选目录，用 VS Code、Codex、Claude Code、终端或文件管理器打开，也能复制路径。点击「☆ 收藏」将当前目录置顶。收藏与最近十个目录分开保存在 `~/.local/state/goldcage-studio/` 下的 `favorites.txt` 和 `projects.txt`。取消收藏不会删除项目文件。
+- 进入项目页或切换目录时，工作台在后台读取本地 Git 状态。提交后点「刷新」更新。分离 HEAD 时显示短提交号。已暂存、未暂存按状态分别计数，同一个文件可以同时出现。未跟踪目录按一项计，忽略子模块。查询超过 5 秒会提示重试，普通目录也能照常启动工具。
 - 更新中心显示本机版本。检查开发工具不会安装。Claude 与浏览器按原 box-update 脚本成组更新，需阅读日志确认各项结果。更新中请勿关闭桌面会话。
 
 ## 性能模式

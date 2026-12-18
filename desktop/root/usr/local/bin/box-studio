@@ -13,6 +13,7 @@ ASSETS = Path(__file__).resolve().parents[1] / "share/studio"
 sys.path.insert(0, str(ASSETS))
 sys.dont_write_bytecode = True
 import studio_settings as prefs
+import studio_projects as projects
 
 if len(sys.argv) == 2 and sys.argv[1] in ("--setup", "--restore", "--uninstall"):
     prefs.apply(sys.argv[1][2:])
@@ -353,28 +354,82 @@ class Studio(Gtk.ApplicationWindow):
         page.add(label("项目空间", "title"))
         self.paths = Gtk.ComboBoxText()
         self.history = prefs.STATE / "projects.txt"
-        recent = self.history.read_text().splitlines() if self.history.is_file() else []
-        self.directories = list(dict.fromkeys(p for p in recent + ["/workspace/code", str(Path.home())]
-                                              if Path(p).is_absolute() and Path(p).is_dir()))[:10]
-        self.refresh_paths()
+        self.favorites_file = prefs.STATE / "favorites.txt"
+        self.favorites = projects.load_paths(self.favorites_file)
+        self.recent = [p for p in projects.load_paths(self.history) if Path(p).is_dir()][:10]
+        self.revision = 0
+        self.paths.get_cells()[0].set_property("ellipsize", Pango.EllipsizeMode.MIDDLE)
+        self.paths.connect("changed", lambda _: self.project_changed())
         line = row()
         fill(line, self.paths)
         line.add(button("选择目录", self.choose_project, "primary"))
         page.add(line)
+        self.favorite = button("收藏", self.toggle_favorite)
+        line.add(self.favorite)
+        status = styled(row(10), "meters")
+        self.git_state = label("", "gold")
+        self.git_state.set_ellipsize(Pango.EllipsizeMode.END)
+        fill(status, self.git_state)
+        status.add(button("刷新", self.project_changed))
+        page.add(status)
+        self.refresh_paths()
         page.add(label("在所选目录启动", "small"))
         for pair in (("VS Code", "Codex", "Claude Code"), ("终端", "文件管理器", "复制路径")):
             line = row(10, homogeneous=True)
             for title in pair:
                 line.add(button(title, lambda t=title: self.project_action(t)))
             page.add(line)
-        page.add(label("最近使用的 10 个目录保存在本机，不上传目录内容。", "muted"))
+        page.add(label("★ 收藏置顶，另保留最近使用的 10 个目录。Git 状态不含子模块。", "muted"))
         return page
 
-    def refresh_paths(self):
+    def refresh_paths(self, selected=None):
         self.paths.remove_all()
-        for path in self.directories:
-            self.paths.append_text(path)
-        self.paths.set_active(0)
+        paths = self.favorites + self.recent + ["/workspace/code", str(Path.home())]
+        for path in dict.fromkeys(paths):
+            if path in self.favorites or Path(path).is_dir():
+                self.paths.append(path, ("★  " if path in self.favorites else "") + path)
+        if not selected or not self.paths.set_active_id(selected):
+            self.paths.set_active(0)
+
+    def toggle_favorite(self):
+        path = self.paths.get_active_id()
+        if not path:
+            return
+        updated = ([p for p in self.favorites if p != path] if path in self.favorites
+                   else [path] + self.favorites)
+        try:
+            projects.save_paths(self.favorites_file, updated)
+        except OSError as exc:
+            return self.note(str(exc), True)
+        self.favorites = updated
+        self.refresh_paths(path)
+
+    def project_changed(self):
+        self.revision += 1
+        revision = self.revision
+        path = self.paths.get_active_id()
+        self.favorite.get_child().set_text("取消收藏" if path in self.favorites else "☆ 收藏")
+        self.paths.set_tooltip_text(path)
+        if self.stack.get_visible_child_name() != "2":
+            return
+        self.git_state.set_text("正在读取 Git 状态…")
+        self.git_state.set_tooltip_text(None)
+
+        def show(text):
+            if revision == self.revision and self.get_mapped():
+                self.git_state.set_text(text)
+                self.git_state.set_tooltip_text(text)
+            return False
+
+        def read():
+            GLib.idle_add(show, projects.git_summary(path))
+
+        def start():
+            if revision == self.revision:
+                threading.Thread(target=read, daemon=True).start()
+            return False
+
+        GLib.timeout_add(150, start)
 
     def choose_project(self):
         dialog = Gtk.FileChooserDialog(title="选择项目", transient_for=self,
@@ -385,16 +440,17 @@ class Studio(Gtk.ApplicationWindow):
         dialog.destroy()
 
     def remember(self, path):
-        self.directories = list(dict.fromkeys([path] + self.directories))[:10]
-        self.refresh_paths()
+        if not path or len(path.splitlines()) != 1 or path != path.splitlines()[0]:
+            return self.note("请选择不含换行符的目录", True)
+        self.recent = list(dict.fromkeys([path] + self.recent))[:10]
+        self.refresh_paths(path)
         try:
-            self.history.parent.mkdir(parents=True, exist_ok=True)
-            self.history.write_text("\n".join(self.directories))
+            projects.save_paths(self.history, self.recent)
         except OSError as exc:
             self.note(str(exc), True)
 
     def project_action(self, title):
-        path = self.paths.get_active_text()
+        path = self.paths.get_active_id()
         if not path or not Path(path).is_dir():
             return self.note("目录已不存在", True)
         if title == "复制路径":
@@ -545,6 +601,8 @@ class Studio(Gtk.ApplicationWindow):
             ctx = b.get_style_context()
             (ctx.add_class if i == index else ctx.remove_class)("active")
         self.stack.set_visible_child_name(str(index))
+        if index == 2:
+            self.project_changed()
         self.sync_sampler()
         self.scroll.get_vadjustment().set_value(0)
 
@@ -638,7 +696,8 @@ def activate(app):
     window.present()
 
 
-GLib.set_prgname("GoldCageStudio")
-application = Gtk.Application(application_id="org.goldcage.Studio")
-application.connect("activate", activate)
-sys.exit(application.run(sys.argv))
+if __name__ == "__main__":
+    GLib.set_prgname("GoldCageStudio")
+    application = Gtk.Application(application_id="org.goldcage.Studio")
+    application.connect("activate", activate)
+    sys.exit(application.run(sys.argv))

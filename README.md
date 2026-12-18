@@ -71,7 +71,7 @@
 
 - **VS Code 与 Codex 更新**：桌面双击 **Update Codex & VS Code**。可用 `box-dev-update --check` 只检查版本，[查看单独更新命令](docs/deployment.md#开发工具更新)。
 - **性能模式**：工作台 → 桌面设置，选择低配置（30 FPS）或高性能（60 FPS）。拖动与采样即时调整，重启桌面容器后切换串流参数。默认跟随部署配置。
-- **Studio 2.0**：右键置顶应用、查看实时流量，在「项目」联动编辑器与终端，或进入「更新中心」确认更新及回退。详见 [工作台说明](docs/studio.md)。
+- **Studio 2.0**：右键置顶应用、查看实时流量，在「项目」收藏常用目录、查看 Git 分支和改动，再从选中目录启动编辑器、Codex、Claude Code 或终端，或进入「更新中心」确认更新及回退。详见 [工作台说明](docs/studio.md)。
 - **Studio 快速启动**：`Ctrl + Alt + G` 打开工作台，首页按 `5` 启动 Codex CLI，按 `6` 用 VS Code 打开 `/workspace/code`。Codex 优先使用用户已安装的 CLI，否则直接使用镜像内置版。`Update Claude` 不更新 Codex。
 
 - **开箱即用的 Claude 全家桶**

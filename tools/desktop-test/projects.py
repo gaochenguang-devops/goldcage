@@ -1,0 +1,106 @@
+"""Run with isolate.sh inside the test image."""
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import time
+import threading
+from unittest.mock import patch
+
+assert os.environ["HOME"].startswith("/tmp/tmp.")
+assert os.environ["XDG_RUNTIME_DIR"] == os.environ["HOME"] + "/run"
+studio = runpy.run_path("/usr/local/bin/box-studio", run_name="test_studio")
+Gtk = studio["Gtk"]
+projects = studio["projects"]
+app = Gtk.Application(application_id="org.goldcage.TestProjects")
+app.register(None)
+root = Path.home()
+repo = root / "示例 project"
+repo.mkdir()
+
+
+def git(*args):
+    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    *args], cwd=repo, check=True)
+
+
+def wait_for(text):
+    until = time.monotonic() + 6
+    while time.monotonic() < until:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        if text in window.git_state.get_text():
+            return
+        time.sleep(.02)
+    raise AssertionError(window.git_state.get_text())
+
+
+git("init", "-q", "-b", "main")
+file = repo / "示例.txt"
+file.write_text("first")
+git("add", ".")
+git("commit", "-qm", "initial")
+assert "main · 工作区干净" in projects.git_summary(repo)
+git("checkout", "-q", "--detach")
+assert "分离 HEAD " + subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo,
+                                             text=True)[:8] in projects.git_summary(repo)
+git("checkout", "-q", "main")
+file.write_text("second")
+git("add", ".")
+file.write_text("third")
+(repo / "new").touch()
+window = studio["Studio"](app)
+window.page(2)
+window.remember(str(repo))
+wait_for("已暂存 1  未暂存 1  未跟踪 1")
+window.favorite.clicked()
+assert window.paths.get_active_id() == str(repo)
+assert window.paths.get_active_text().startswith("★")
+with patch("subprocess.Popen") as launch:
+    window.project_action("Codex")
+    assert launch.call_args.kwargs["cwd"] == str(repo)
+    assert "--working-directory=" + str(repo) in launch.call_args.args[0]
+# Finish the old request after the new one. A late response must not replace it.
+started = threading.Event()
+release = threading.Event()
+original = projects.git_summary
+
+
+def slow(path):
+    if path == str(repo):
+        started.set()
+        release.wait(3)
+        return "stale"
+    return original(path)
+
+
+with patch.object(projects, "git_summary", slow):
+    window.project_changed()
+    deadline = time.monotonic() + 3
+    while not started.is_set() and time.monotonic() < deadline:
+        Gtk.main_iteration_do(False)
+        time.sleep(.01)
+    assert started.is_set()
+    window.remember(str(root))
+    wait_for("普通目录")
+    release.set()
+    until = time.monotonic() + .3
+    while time.monotonic() < until:
+        Gtk.main_iteration_do(False)
+        time.sleep(.01)
+    assert "普通目录" in window.git_state.get_text()
+for i in range(12):
+    path = root / str(i)
+    path.mkdir()
+    window.remember(str(path))
+wait_for("普通目录")
+assert len(projects.load_paths(window.history)) == 10
+window.destroy()
+window = studio["Studio"](app)
+window.page(2)
+assert window.paths.get_active_id() == str(repo)
+wait_for("已暂存 1")
+window.favorite.clicked()
+assert not projects.load_paths(window.favorites_file)
+window.destroy()
+print("PASS Studio Git summaries, path selection, Codex command, favorites and history")

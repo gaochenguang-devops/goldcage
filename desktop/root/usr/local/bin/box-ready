@@ -40,7 +40,7 @@ def image():
     gi.require_version('GdkPixbuf', '2.0')
     from gi.repository import GdkPixbuf, Gtk, Gio
     sys.path.insert(0, str(ASSETS))
-    import native_desktop, studio_settings
+    import native_desktop, studio_settings, studio_projects
     for item in ('studio.desktop', 'codex.desktop', 'panel.css', 'studio.css'):
         require((ASSETS / item).stat().st_size, item)
     icons = 'studio code codex terminal sun globe folder dock/code dock/codex dock/files dock/web dock/terminal dock/search dock/duet dock/workspace'
