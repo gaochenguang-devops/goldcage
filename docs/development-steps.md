@@ -23,7 +23,7 @@
 
 ## 三、构建与试用
 
-1. 在项目根目录运行 `python3 tools/desktop-test/volumes.py --hostrun` 和 `hostrun sh tools/desktop-test/check-image.sh`。直接使用 Docker 的主机省略 `--hostrun` 和 `hostrun`。检查退出码和测试日志。
+1. 在项目根目录运行 `python3 tools/desktop-test/volumes.py --hostrun` 、`python3 -B tools/desktop-test/test_preview.py` 和 `hostrun sh tools/desktop-test/check-image.sh`。直接使用 Docker 的主机省略 `--hostrun` 和 `hostrun`。检查退出码和测试日志。
 2. 记录候选镜像 ID，保留旧预览容器作为回退。仅停止预览桌面，保持预览网关、3100 映射及独立数据卷。以相同限制启动候选镜像，先确认未挂载正式数据。
 3. 依次检查 `box-ready --session`、`gc doctor --json`、容器内 3000、容器外映射的 3100、工作台可见性和阶段功能。使用 `python3 tools/desktop-test/preview.py` 从宿主机检查入口。Docker Desktop 容器内使用 `--host host.docker.internal`，该检查不代替真实浏览器试用。
 4. 失败时暂停发布，检查失败日志。停止失败候选并恢复原预览容器；如有不兼容数据迁移，用之前的独立备份恢复到新卷。不得对正式项目执行回退。再次比对正式环境快照。

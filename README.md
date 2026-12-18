@@ -21,6 +21,8 @@
   <a href="docs/deployment.md">部署与升级</a> ·
   <a href="docs/studio.md">原生桌面与 Studio</a> ·
   <a href="CHANGELOG.md">更新记录</a> ·
+  <a href="docs/development.md">开发规划</a> ·
+  <a href="docs/development-steps.md">开发步骤</a> ·
   <a href="docs/architecture.md">技术架构</a> ·
   <a href="#一机多开多个账号">一机多开</a> ·
   <a href="docs/architecture.md#10-安全模型与已知限制">已知限制</a> ·
@@ -67,6 +69,10 @@
 构建 VS Code 时默认并行下载，支持复用已完成的分段。网络较慢或代理限制并发时，参见 [构建排查](docs/deployment.md#vs-code-构建慢怎么办)。
 
 **第一次使用**请看[部署指南](docs/deployment.md#首次部署)；**已经安装旧版**请看[原地升级](docs/deployment.md#升级已有实例)。只想调整桌面和画质？看[Studio 使用说明](docs/studio.md)。
+
+## v1.1.0 · 桌面连接检查
+
+`gc doctor` 可识别 Docker 网络和代理隧道的 IPv4 网段重叠。遇到浏览器空响应时，参照[部署排查](docs/deployment.md#桌面返回空响应)检查独立子网设置。在宿主机运行 `python3 tools/desktop-test/preview.py --port 3100` 验证预览页和 WebSocket，正式桌面的默认端口为 3000。
 
 ## 开发者常用操作
 

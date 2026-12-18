@@ -160,3 +160,18 @@ VS Code 构建先检查 BuildKit 缓存，再检查 `desktop/vscode-cache/` 中�
 - `downloaded part` / `cached part` 是分段编号，不按顺序完成。
 - `verified archive cache hit` 表示无需下载，但仍要解压。整个阶段显示 `CACHED` 时可直接跳过安装。
 - `extracting` 之后主要是解压和文件系统写入，镜像导出另计。amd64 安装包约 348 MiB，展开约 965 MiB。多个相同架构的构建争用同一下载缓存时会等待锁。
+
+## 桌面返回空响应
+
+如果浏览器显示 `ERR_EMPTY_RESPONSE`，在宿主机用 `docker compose exec -u abc desktop gc doctor` 检查网络。多实例需指定该实例的项目名和环境文件。若 Docker 的 eth0 子网覆盖了 tun0 隧道地址，例如 `172.19.0.0/16` 与 `172.19.0.0/30`，即使桌面内部返回 HTTP 200，外部访问也可能失败。
+
+新建独立实例时，可以在实例环境文件中设置 `GC_SUBNET`，并显式加载 `compose.subnet.yaml`。先核对已有 Docker 网络、宿主机路由和 VPN，选择未使用的私网段。以下示例假定已按多开说明准备好 work 实例，并已在其环境文件填写子网。
+
+```bash
+docker compose -p goldcage-work --env-file .env --env-file instances/work/.env -f compose.yaml -f compose.subnet.yaml config --quiet
+docker compose -p goldcage-work --env-file .env --env-file instances/work/.env -f compose.yaml -f compose.subnet.yaml up -d
+```
+
+后续管理这个实例时要沿用相同的文件组合。显式指定文件后 Compose 不会自动合并默认覆盖文件，如需要请追加相应的 `-f` 参数。已有实例更换网络需要停机，先备份数据并检查实际挂载，切勿删除数据卷。该覆盖不会自动修改已运行的网络。
+
+在宿主机安装 Python 3 后运行 `python3 tools/desktop-test/preview.py --port 3100`（Windows 可用 `py -3`）。按实际端口替换 3100。脚本验证 Selkies 页面和 WebSocket 握手，不检查视频解码、键鼠操作或外部网络出口。

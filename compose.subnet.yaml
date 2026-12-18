@@ -1,0 +1,6 @@
+# Optional per-instance network. Supply GC_SUBNET in that instance's env file.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${GC_SUBNET:?请指定与代理隧道和已有网络不重叠的 GC_SUBNET}"

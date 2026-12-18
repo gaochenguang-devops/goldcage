@@ -1,6 +1,12 @@
 # 更新记录
 
-## 2026-12-18 · 开发分支（尚未发布）
+## v1.1.0 · 2026-12-18
+
+### 桌面连接
+
+- `gc doctor` 新增 eth0 与 tun0 的 IPv4 网段重叠检查。发现冲突时返回错误，缺少接口时给出提醒。
+- 新增可选的 `compose.subnet.yaml` 和宿主机入口检查脚本，检查 Selkies 页面及 WebSocket 握手。见[故障排查](docs/deployment.md#桌面返回空响应)。
+- 已在 Windows Docker Desktop 的 Linux amd64 预览环境完成独立镜像构建、XFCE 回归、容器内与映射端口检查。未验证 macOS、arm64 和真实浏览器键鼠操作。
 
 ### 工作台
 

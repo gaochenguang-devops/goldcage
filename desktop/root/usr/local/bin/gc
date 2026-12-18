@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Read-only GoldCage developer diagnostics."""
 import argparse
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,34 @@ def session_ready():
         return result.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def network_status(interfaces):
+    networks = {"eth0": [], "tun0": []}
+    for interface in interfaces:
+        name = interface["ifname"]
+        if name in networks:
+            for item in interface["addr_info"]:
+                if item["family"] == "inet":
+                    networks[name].append(ipaddress.IPv4Interface(
+                        (item["local"], item["prefixlen"])).network)
+    if not all(networks.values()):
+        return "warn", "未找到 eth0 和 tun0 的完整 IPv4 配置，请确认网关已启动"
+    for docker in networks["eth0"]:
+        for tunnel in networks["tun0"]:
+            if docker.overlaps(tunnel):
+                return "error", (f"Docker {docker} 与隧道 {tunnel} 重叠，"
+                                 "请为此实例配置独立子网，参见 docs/deployment.md")
+    return "ok", "Docker 与代理隧道 IPv4 网段无重叠"
+
+
+def check_network():
+    try:
+        data = subprocess.check_output(["/usr/sbin/ip", "-j", "-4", "addr", "show"],
+                                       timeout=3, stderr=subprocess.DEVNULL)
+        return network_status(json.loads(data))
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        return "warn", "无法读取 IPv4 网段，请运行 ip -4 addr 检查"
 
 
 def diagnose(home, workspace):
@@ -59,6 +88,7 @@ def diagnose(home, workspace):
                     f"剩余 {free:.2f} GiB{hint}")
     if os.geteuid() == 0:
         add("user", "运行身份", "warn", "root 可能掩盖权限问题，请以桌面用户运行")
+    add("network", "网络地址", *check_network())
     if session_ready():
         add("session", "桌面会话", "ok", "通过 box-ready --session")
     else:
