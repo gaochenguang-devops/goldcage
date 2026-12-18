@@ -19,3 +19,5 @@
 `native-desktop.png`（1440×900）为独立 XFCE 测试会话截图，供项目主页展示，不是界面设计稿。截图中的壁纸沿用上述形象素材。
 
 `studio-3.png`（1060×650）为 v2.0.0 独立测试容器中的 GTK 工作台截图。新版壁纸位于 `desktop/root/usr/share/backgrounds/desktop/moonlit-goldcage.png`。
+
+`release-notes.png` 为 v2.1.0 工作台「更新记录」页面的隔离测试截图。

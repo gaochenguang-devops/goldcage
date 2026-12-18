@@ -100,6 +100,32 @@ window = studio["Studio"](app)
 window.page(2)
 assert window.paths.get_active_id() == str(repo)
 wait_for("已暂存 1")
+assert window.new_tree.get_sensitive()
+
+
+def answer(response):
+    dialog = next(d for d in Gtk.Window.list_toplevels()
+                  if isinstance(d, Gtk.Dialog) and d.get_title() == "新建工作树")
+    entries = [w for w in dialog.get_content_area().get_children() if isinstance(w, Gtk.Entry)]
+    entries[0].set_text("feature/studio")
+    dialog.response(response)
+    return False
+
+
+target = root / (repo.name + "-feature-studio")
+studio["GLib"].idle_add(answer, Gtk.ResponseType.CANCEL)
+window.new_tree.clicked()
+assert not target.exists() and not window.tree_busy
+studio["GLib"].idle_add(answer, Gtk.ResponseType.OK)
+window.new_tree.clicked()
+wait_for("feature/studio")
+assert window.paths.get_active_id() == str(target)
+assert window.tree_paths.set_active_id(str(repo))
+window.switch_tree.clicked()
+wait_for("已暂存 1")
+assert window.paths.get_active_id() == str(repo)
+assert file.read_text() == "third"
+print("PASS Studio create, cancel and switch Git worktrees")
 window.favorite.clicked()
 assert not projects.load_paths(window.favorites_file)
 window.destroy()

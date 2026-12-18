@@ -4,9 +4,10 @@ from gi.repository import Gdk, Gtk, Pango
 PAGES = (
     ("工作台", "go-home-symbolic", "home dashboard"),
     ("桌面设置", "document-properties-symbolic", "settings theme"),
-    ("项目", "folder-symbolic", "projects git"),
+    ("项目", "folder-symbolic", "projects git worktree 工作树"),
     ("更新中心", "view-refresh-symbolic", "updates"),
     ("本地服务", "network-server-symbolic", "ports services tcp"),
+    ("更新记录", "text-x-generic-symbolic", "changelog releases 新功能 版本历史"),
 )
 
 
@@ -61,6 +62,7 @@ def sidebar(window):
         bar.add(window.tabs[index])
     bar.pack_end(window.tabs[1], False, False, 0)
     bar.pack_end(window.tabs[3], False, False, 0)
+    bar.pack_end(window.tabs[5], False, False, 0)
     window.connect("size-allocate", resize)
     return bar
 
@@ -146,3 +148,41 @@ class Palette(Gtk.Window):
                 self.query.grab_focus_without_selecting()
             return True
         return False
+
+
+def releases(file):
+    """Parse only the repository's headings and bullets, never render raw markup."""
+    import re
+    try:
+        source = file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return []
+    entries = []
+    for raw in source.splitlines():
+        if raw.startswith("## "):
+            entries.append((raw[3:].strip(), []))
+        elif entries and raw.strip():
+            clean = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", raw).replace("`", "")
+            entries[-1][1].append(clean)
+    return entries
+
+
+def changelog(entries):
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    page.add(text("更新记录", "title"))
+    page.add(text("随当前桌面镜像提供 · 离线可读" if entries else "未找到更新记录", "muted"))
+    for index, (title, lines) in enumerate(entries):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        card.get_style_context().add_class("meters")
+        heading = text(title + ("    当前版本" if index == 0 else ""), "gold")
+        card.add(heading)
+        for line in lines:
+            item = text(line[4:], "appname") if line.startswith("### ") else text(
+                "•  " + line.removeprefix("- "), "small")
+            item.set_line_wrap(True)
+            item.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            item.set_max_width_chars(62)
+            item.set_selectable(True)
+            card.add(item)
+        page.add(card)
+    return page

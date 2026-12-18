@@ -2,6 +2,7 @@
 # Run from a checkout accessible to the Docker CLI, including via hostrun.
 set -eu
 cd "$(dirname "$0")/../.."
+cmp CHANGELOG.md desktop/root/usr/local/share/studio/CHANGELOG.md || { echo "请同步工作台 CHANGELOG.md" >&2; exit 1; }
 docker build -t goldcage-fastbuild-dev:check ./desktop
 # Anonymous volumes are removed with this container. Match Compose PUID/PGID.
 docker run --rm --network none --memory 128m --user 1000:1000 \
@@ -19,6 +20,7 @@ docker run --rm --network none --cpus 2 --memory 2g --pids-limit 512 \
   --shm-size 256m --security-opt no-new-privileges --cap-drop ALL \
   --entrypoint /usr/bin/timeout goldcage-fastbuild-dev:tests 120 bash -ec '
     bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/settings.py
+    bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/worktrees.py
     TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/studio3.py
     TEST_SIZE=1920x1200 TEST_SCALE=2 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/studio3.py
     bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/projects.py

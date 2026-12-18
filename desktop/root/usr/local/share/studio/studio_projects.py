@@ -58,3 +58,58 @@ def git_summary(path):
              (("conflicts", "冲突"), ("staged", "已暂存"), ("changed", "未暂存"),
               ("untracked", "未跟踪")) if counts[key]]
     return "Git · " + branch + " · " + ("  ".join(parts) or "工作区干净")
+
+
+def _git(path, *args, timeout=5):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
+    try:
+        result = subprocess.run(
+            ["/usr/bin/git", "--no-optional-locks", "-c", "core.fsmonitor=false",
+             "-c", "core.hooksPath=/dev/null", *args], cwd=path, env=env,
+            capture_output=True, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Git 操作超时，请检查 git worktree list 后再试") from None
+    if result.returncode:
+        raise ValueError(result.stderr.strip()[-300:] or "Git 命令未完成")
+    return result.stdout
+
+
+def worktrees(path):
+    result = []
+    for record in _git(path, "worktree", "list", "--porcelain", "-z").split("\0\0"):
+        fields = record.split("\0")
+        if not fields[0].startswith("worktree ") or "bare" in fields:
+            continue
+        directory = fields[0][9:]
+        branch = next((v[len("branch refs/heads/"):] for v in fields
+                       if v.startswith("branch refs/heads/")), "分离 HEAD")
+        result.append((directory, branch))
+    return result
+
+
+def add_tree(path, branch, directory):
+    if not branch or branch.startswith("-") or branch.startswith("@{"):
+        raise ValueError("请输入新分支名，例如 feature/demo")
+    try:
+        _git(path, "check-ref-format", "refs/heads/" + branch)
+    except ValueError:
+        raise ValueError("分支名不符合 Git 规则") from None
+    target = Path(directory)
+    if not target.is_absolute() or directory.splitlines() != [directory]:
+        raise ValueError("请输入不含换行的绝对路径")
+    if os.path.lexists(target):
+        raise ValueError("目录已存在，请换一个新路径")
+    if not target.parent.is_dir():
+        raise ValueError("请先选择已存在的父目录")
+    target = target.resolve()
+    if any(Path(root).resolve() in target.parents for root, _ in worktrees(path)):
+        raise ValueError("请选择当前仓库工作目录以外的位置")
+    if _git(path, "branch", "--list", branch).strip():
+        raise ValueError("分支已存在，请选择其他名称或切换已有工作树")
+    try:
+        commit = _git(path, "rev-parse", "--verify", "HEAD^{commit}").strip()
+    except ValueError:
+        raise ValueError("当前仓库还没有可用提交，请先提交一次") from None
+    _git(path, "worktree", "add", "-b", branch, "--", str(target), commit, timeout=120)
+    return str(target)

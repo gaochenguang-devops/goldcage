@@ -111,6 +111,9 @@
 
 ### 原生 XFCE 与 Studio
 
+- 工作台从镜像内 `/usr/local/share/studio/CHANGELOG.md` 提取标题和条目，按文件顺序展示，不渲染 HTML。首个版本标题用于首页版本入口。发布前同步流程见[开发步骤](development-steps.md)。
+- 项目页通过 `git worktree list --porcelain -z` 读取关联目录，后台执行 `git worktree add -b`，只创建新分支。切换已有目录复用项目选择与历史记录，不调用 checkout 或 reset。
+
 - Studio 3.0 的侧栏、概览卡片和命令搜索位于 `studio_shell.py`。窗口沿用原有页面和启动逻辑，搜索操作绑定到已有回调。项目 Git 结果和服务查询结果同时更新对应的首页卡片。
 
 - `studio_services.py` 通过 `ss -H -ltnp` 分别读取当前网络命名空间的 IPv4 和 IPv6 TCP 监听，每次调用超时为 3 秒。Studio 在后台线程查询，回到 GTK 主线程更新列表。仅用户点预览时调用系统默认浏览器。

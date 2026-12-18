@@ -123,6 +123,7 @@ class Studio(Gtk.ApplicationWindow):
         body = row(0)
         fill(base, body)
         self.palette = None
+        self.releases = shell.releases(ASSETS / "CHANGELOG.md")
         body.add(shell.sidebar(self))
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -136,6 +137,7 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.add_named(self.projects(), "2")
         self.stack.add_named(self.updates(), "3")
         self.stack.add_named(self.services(), "4")
+        self.stack.add_named(shell.changelog(self.releases), "5")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -188,6 +190,9 @@ class Studio(Gtk.ApplicationWindow):
         top = row()
         fill(top, label("快速启动", "title"))
         top.add(label(f"按 1 – {len(APPS)} 启动应用", "muted"))
+        version = self.releases[0][0].split()[0] if self.releases else ""
+        self.notes_button = button(version + " · 更新记录", lambda: self.page(5), "tab")
+        top.add(self.notes_button)
         page.add(top)
         self.order_file = prefs.STATE / "app-order"
         if self.order_file.is_file():
@@ -374,6 +379,17 @@ class Studio(Gtk.ApplicationWindow):
         fill(status, self.git_state)
         status.add(button("刷新", self.project_changed))
         page.add(status)
+        self.tree_busy = False
+        tree_line = row()
+        tree_line.add(label("Git 工作树", "small"))
+        self.tree_paths = Gtk.ComboBoxText()
+        self.tree_paths.get_cells()[0].set_property("ellipsize", Pango.EllipsizeMode.MIDDLE)
+        fill(tree_line, self.tree_paths)
+        self.switch_tree = button("切换", self.switch_worktree)
+        self.new_tree = button("新建工作树", self.create_worktree)
+        tree_line.add(self.switch_tree)
+        tree_line.add(self.new_tree)
+        page.add(tree_line)
         self.refresh_paths()
         page.add(label("在所选目录启动", "small"))
         for pair in (("VS Code", "Codex", "Claude Code"), ("终端", "文件管理器", "复制路径")):
@@ -414,11 +430,13 @@ class Studio(Gtk.ApplicationWindow):
         self.paths.set_tooltip_text(path)
         if self.stack.get_visible_child_name() not in ("0", "2"):
             return
+        self.populate_trees([])
         self.git_state.set_text("正在读取 Git 状态…")
         self.git_state.set_tooltip_text(None)
 
-        def show(text):
+        def show(text, trees):
             if revision == self.revision and self.get_mapped():
+                self.populate_trees(trees)
                 self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else "选择项目")
                 self.project_summary.set_tooltip_text(path)
                 self.git_state.set_text(text)
@@ -426,7 +444,13 @@ class Studio(Gtk.ApplicationWindow):
             return False
 
         def read():
-            GLib.idle_add(show, projects.git_summary(path))
+            text = projects.git_summary(path)
+            try:
+                trees = projects.worktrees(path) if path and text.startswith("Git · ") else []
+            except (OSError, ValueError):
+                trees = []
+                text += " · 无法读取工作树"
+            GLib.idle_add(show, text, trees)
 
         def start():
             if revision == self.revision:
@@ -434,6 +458,88 @@ class Studio(Gtk.ApplicationWindow):
             return False
 
         GLib.timeout_add(150, start)
+
+    def populate_trees(self, items):
+        self.tree_paths.remove_all()
+        for path, branch in items:
+            self.tree_paths.append(path, f"{branch}   ·   {path}")
+        self.tree_paths.set_sensitive(bool(items))
+        self.new_tree.set_sensitive(bool(items) and not self.tree_busy)
+        if items:
+            current = Path(self.paths.get_active_id()).resolve()
+            for path, _ in items:
+                if current.is_relative_to(Path(path).resolve()):
+                    self.tree_paths.set_active_id(path)
+                    break
+        self.switch_tree.set_sensitive(bool(items))
+
+    def switch_worktree(self):
+        target = self.tree_paths.get_active_id()
+        if not target or not Path(target).is_dir():
+            return self.note("工作树目录不可用，请刷新", True)
+        self.remember(target)
+
+    def create_worktree(self):
+        source = self.paths.get_active_id()
+        if not source or self.tree_busy:
+            return
+        dialog = Gtk.Dialog(title="新建工作树", transient_for=self, modal=True)
+        dialog.set_name("studio")
+        dialog.add_buttons("取消", Gtk.ResponseType.CANCEL, "创建并打开", Gtk.ResponseType.OK)
+        box = dialog.get_content_area()
+        box.set_border_width(18)
+        box.set_spacing(10)
+        box.add(label("从 HEAD 创建新分支，未提交的改动保留在原目录。", "small"))
+        box.add(label("新分支", "gold"))
+        branch = Gtk.Entry(placeholder_text="feature/demo")
+        box.add(branch)
+        box.add(label("新目录 · 必须尚不存在", "gold"))
+        directory = Gtk.Entry()
+        box.add(directory)
+        parent = Path(self.tree_paths.get_active_id() or source).parent
+        if not os.access(parent, os.W_OK):
+            parent = Path.home()
+        previous = [""]
+
+        def suggest(entry):
+            if directory.get_text() == previous[0]:
+                name = entry.get_text().strip().replace("/", "-")
+                previous[0] = str(parent / (Path(source).name + "-" + name)) if name else ""
+                directory.set_text(previous[0])
+
+        branch.connect("changed", suggest)
+        dialog.show_all()
+        branch.grab_focus()
+        accepted = dialog.run() == Gtk.ResponseType.OK
+        name, target = branch.get_text().strip(), directory.get_text()
+        dialog.destroy()
+        if not accepted:
+            return
+        self.tree_busy = True
+        self.new_tree.set_sensitive(False)
+        self.note("正在创建工作树…")
+
+        def done(result, error):
+            self.tree_busy = False
+            self.new_tree.set_sensitive(self.tree_paths.get_sensitive())
+            if error:
+                self.note(error, True)
+            elif self.paths.get_active_id() == source:
+                self.remember(result)
+                self.note("已创建工作树 · " + result)
+            else:
+                self.note("已创建 " + result + "，保留当前项目选择")
+            return False
+
+        def create():
+            try:
+                result = projects.add_tree(source, name, target)
+            except (OSError, ValueError, RuntimeError) as exc:
+                GLib.idle_add(done, None, str(exc))
+            else:
+                GLib.idle_add(done, result, None)
+
+        threading.Thread(target=create, daemon=True).start()
 
     def choose_project(self):
         dialog = Gtk.FileChooserDialog(title="选择项目", transient_for=self,
@@ -597,9 +703,9 @@ class Studio(Gtk.ApplicationWindow):
         return page
 
     def guard_update(self, *_):
-        if self.busy:
+        if self.busy or self.tree_busy:
             self.note("任务进行中，请最小化工作台", True)
-        return self.busy
+        return self.busy or self.tree_busy
 
     def run_job(self, key):
         if self.busy:
@@ -767,8 +873,8 @@ class Studio(Gtk.ApplicationWindow):
             if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
                 self.search()
                 return True
-            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_5:
-                self.page((0, 2, 4, 3, 1)[event.keyval - Gdk.KEY_1])
+            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_6:
+                self.page((0, 2, 4, 3, 1, 5)[event.keyval - Gdk.KEY_1])
                 return True
         if event.keyval == Gdk.KEY_Escape:
             self.close()

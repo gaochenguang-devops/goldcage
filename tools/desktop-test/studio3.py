@@ -27,6 +27,16 @@ assert window.get_size()[0] <= area.width and window.get_size()[1] <= area.heigh
 assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
 assert window.stack.get_visible_child_name() == "0"
 assert window.project_summary.get_text()
+window.notes_button.clicked()
+tick()
+assert window.stack.get_visible_child_name() == "5"
+assert len(window.releases) >= 3
+assert "当前版本" in window.stack.get_visible_child().get_children()[2].get_children()[0].get_text()
+assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
+window.tabs[0].clicked()
+window.tabs[5].clicked()
+assert window.stack.get_visible_child_name() == "5"
+print("PASS offline release notes, history and both entry points")
 window.search_button.clicked()
 tick()
 palette = window.palette

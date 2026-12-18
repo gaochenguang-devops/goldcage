@@ -30,6 +30,6 @@
 
 ## 四、发布与反馈
 
-1. 更新 README 和 CHANGELOG，写明新增功能、升级条件和未验证范围。运行 `git diff --cached --check` 并审核提交内容。确认候选镜像对应最终源码，构建输入变化后重新执行第三节。
+1. 构建前在根目录 CHANGELOG.md 顶部添加本版条目，沿用二级版本标题、三级功能标题和项目符号。运行 `cp CHANGELOG.md desktop/root/usr/local/share/studio/CHANGELOG.md`，使仅包含 desktop 目录的镜像构建上下文得到相同的版本记录。隔离测试脚本会核对两份文件。更新 README 和 CHANGELOG，写明新增功能、升级条件和未验证范围。运行 `git diff --cached --check` 并审核提交内容。确认候选镜像对应最终源码，构建输入变化后重新执行第三节。
 2. 验收通过后将镜像加上本地版本标签。确认目标 Git 标签未占用，使用 `git tag -a vX.Y.Z -m "功能与验证摘要"`，通过 `git push --atomic origin main refs/tags/vX.Y.Z` 同时推送。不可强推或移动历史标签。
 3. 用 `git ls-remote origin refs/heads/main 'refs/tags/vX.Y.Z^{}'` 对照提交。保留预览并交付网址、试用清单及已知限制。若试用发现阻断问题，修复后重新验收并发补丁标签。
