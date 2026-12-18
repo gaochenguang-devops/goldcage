@@ -11,10 +11,12 @@ RUN if ! command -v curl >/dev/null || [ ! -s /etc/ssl/certs/ca-certificates.crt
         apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; \
     fi
 ARG VSCODE_CONNECTIONS=4
+ARG VSCODE_ROUTE=auto
 COPY install-vscode.sh /tmp/install-vscode.sh
 RUN --mount=type=cache,id=gc-vscode-${TARGETARCH},target=/var/cache/gc,sharing=locked \
+    --mount=type=bind,source=vscode-cache,target=/mnt/vscode-cache,readonly \
     sed -i 's/\r$//' /tmp/install-vscode.sh && \
-    sh /tmp/install-vscode.sh "$TARGETARCH" /opt/vscode /var/cache/gc && \
+    sh /tmp/install-vscode.sh "$TARGETARCH" /opt/vscode /var/cache/gc /mnt/vscode-cache && \
     rm /tmp/install-vscode.sh
 
 # --- 编译 keysync GTK 输入法模块（防丢字，原理见 keysync/im-keysync.c 开头注释）---

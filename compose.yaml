@@ -37,6 +37,7 @@ services:
     build:
       context: ./desktop
       args:
+        VSCODE_ROUTE: "${VSCODE_ROUTE:-auto}"
         VSCODE_CONNECTIONS: "${VSCODE_CONNECTIONS:-4}"
         HTTP_PROXY: ${PROXY_URL:-}
         HTTPS_PROXY: ${PROXY_URL:-}

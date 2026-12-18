@@ -150,7 +150,11 @@ BuildKit 分架构缓存 Codex 与 VS Code 安装包，复用前校验 SHA-256�
 
 ### VS Code 构建慢怎么办？
 
-VS Code 独立构建，BuildKit 可与桌面依赖安装并行处理。默认认证微软 HTTPS 下载站，先请求首段，再以最多 4 个连接下载其余分段。每段 16 MiB，缓存可跨构建复用，最后校验整个文件的 SHA-256。使用同一构建器和架构重试，无需清缓存。分段失败会尝试单连接；代理不支持 Range 或限并发时，在实例 .env 加入 `VSCODE_CONNECTIONS=1`，直接用单连接。此选项不调整运行时的网络代理。
+VS Code 构建先检查 BuildKit 缓存，再检查 `desktop/vscode-cache/` 中匹配架构的安装包。可放入微软原版安装包，文件名见 `desktop/install-vscode.sh`（amd64 为 `code-stable-x64-1797317908.tar.gz`）。SHA-256 校验通过后跳过下载，日志显示 `verified local archive`。目录只读挂载，压缩包不会写入最终镜像。Git 忽略压缩包，复制源码时如需离线安装请一并复制。使用远程构建器时需先传输本地包。
+
+没有可用包时，按实例 `.env` 中的 `VSCODE_ROUTE` 下载。默认 `auto` 优先直连微软，已配置代理时，直连失败或持续 10 秒低于 128 KiB/s 会改用构建代理。需要沿用原构建网络时选 `proxy`，仅直连时选 `direct`。该选项只作用于 VS Code 安装脚本，无法绕过宿主机的透明代理。
+
+`VSCODE_CONNECTIONS` 可设为 1 到 4，默认 4。启用并发时先请求首段，再分批下载其余段。每段 16 MiB，相同构建器和架构可复用已完成的分段，最后校验完整 SHA-256。分段失败会尝试单连接。代理不支持 Range 时可设为 1。
 
 用 `docker compose --progress plain build desktop` 查看详细日志：
 - `downloaded part` / `cached part` 是分段编号，不按顺序完成。

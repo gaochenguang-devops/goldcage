@@ -17,9 +17,30 @@ mkdir -p "$cache"
 archive="$cache/$sha"
 url="https://vscode.download.prss.microsoft.com/dbazure/download/stable/$commit/$file.tar.gz"
 verify() { printf '%s  %s\n' "$sha" "$1" | sha256sum -c -; }
+route=${VSCODE_ROUTE:-auto}
+connections=${VSCODE_CONNECTIONS:-4}
+case "$route" in
+    auto|direct|proxy) ;;
+    *) echo "Invalid VSCODE_ROUTE: $route" >&2; exit 1 ;;
+esac
+case "$connections" in
+    [1-4]) ;;
+    *) echo 'VSCODE_CONNECTIONS must be 1-4' >&2; exit 1 ;;
+esac
+transfer() {
+    curl -q -fsSL --proto '=https' --proto-redir '=https' --max-time 600 "$@" "$url"
+}
 download() {
-    curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 2 \
-        --connect-timeout 15 --speed-limit 1024 --speed-time 30 --max-time 600 "$@" "$url"
+    if [ "$route" = auto ] && [ -n "${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}" ]; then
+        # Use the actual transfer as the probe. The first part runs before workers.
+        transfer --noproxy '*' --connect-timeout 5 --speed-limit 131072 --speed-time 10 "$@" && return 0
+        echo '[VS Code] direct transfer failed or stalled, retrying with build proxy' >&2
+        route=proxy
+    fi
+    if [ "$route" = direct ]; then
+        set -- --noproxy '*' "$@"
+    fi
+    transfer --retry 2 --connect-timeout 15 --speed-limit 1024 --speed-time 30 "$@"
 }
 
 # Fixed-size chunks allow interrupted builds to reuse completed ranges.
@@ -49,7 +70,9 @@ parallel_download() {
     i=1
     while [ "$i" -lt "$count" ]; do
         pids=""
-        for slot in 1 2 3 4; do
+        slot=0
+        while [ "$slot" -lt "$connections" ]; do
+            slot=$((slot+1))
             [ "$i" -lt "$count" ] || break
             fetch_part "$i" &
             pids="$pids $!"
@@ -63,11 +86,17 @@ parallel_download() {
     verify "$archive.tmp" || { rm -rf "$parts"; return 1; }
 }
 
+local_package="${4:-}/$file.tar.gz"
 if [ -f "$archive" ] && verify "$archive"; then
     echo '[VS Code] verified archive cache hit'
+elif [ -n "${4:-}" ] && [ -f "$local_package" ] &&
+     cp "$local_package" "$archive.tmp" && verify "$archive.tmp"; then
+    mv "$archive.tmp" "$archive"
+    rm -rf "$parts"
+    echo '[VS Code] verified local archive, skipping download'
 else
-    echo "[VS Code] Microsoft stable $1 ($bytes bytes)"
-    if [ "${VSCODE_CONNECTIONS:-4}" = 1 ] || ! parallel_download; then
+    echo "[VS Code] Microsoft stable $1 ($bytes bytes), route=$route"
+    if [ "$connections" = 1 ] || ! parallel_download; then
         echo '[VS Code] using single connection'
         download -o "$archive.tmp" -w '[VS Code] %{size_download} bytes, %{time_total}s\n'
         verify "$archive.tmp"

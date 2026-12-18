@@ -23,6 +23,7 @@ done
 chown -h "$U:$U" "$H/.bashrc" "$H/.profile"
 # 3) 启动器：Chrome / Claude 桌面版在容器里需要 --no-sandbox（隔离由容器负责）
 /usr/local/bin/box-launchers || echo "[init] 启动器生成失败，请运行 box-launchers 检查权限" >&2
+/command/s6-setuidgid "$U" env HOME="$H" /usr/bin/python3 /usr/local/share/studio/desktop_refresh.py || echo "[init] 桌面刷新菜单添加失败" >&2
 
 # 4) 自启动：fcitx5 输入法、钥匙环（空密码自动解锁，用于保存 Claude 登录状态）
 mkdir -p "$H/.config/autostart"
