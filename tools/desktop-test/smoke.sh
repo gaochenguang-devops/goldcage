@@ -56,7 +56,8 @@ echo "PASS gio single instance"
 click() { xdotool mousemove --window "$id" "$1" "$2" click 1; sleep .65; }
 click 748 30
 click 653 204
-test "$(xfconf-query -c xfwm4 -p /general/box_resize)" = true
+test "$(xfconf-query -c xfwm4 -p /general/box_resize)" = false
+test "$(xfconf-query -c xfwm4 -p /general/box_move)" = false
 click 402 200
 test "$(xfconf-query -c xsettings -p /Net/ThemeName)" = Greybird
 click 745 357

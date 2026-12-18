@@ -329,7 +329,7 @@ class Studio(Gtk.ApplicationWindow):
             else:
                 prefs.apply(action)
             self.refresh_controls()
-            self.note({"low":"低配置 · 线框拖动 · 5 秒采样", "high":"高性能 · 实时拖动 · 2 秒采样",
+            self.note({"low":"低配置 · 实时拖动 · 5 秒采样", "high":"高性能 · 实时拖动 · 2 秒采样",
                        "custom":"已恢复部署参数", "focus": "桌面图标已切换", "restore": "已还原桌面设置",
                        "reload": "已重绘桌面"}.get(action, "已应用 · " + prefs.MODES.get(action, "")))
         except Exception as exc:

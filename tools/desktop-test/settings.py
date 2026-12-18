@@ -1,4 +1,5 @@
 import os
+import json
 assert os.environ["HOME"].startswith("/tmp/tmp.") and os.environ["XDG_RUNTIME_DIR"] == os.environ["HOME"] + "/run"
 import sys
 sys.path.insert(0, "desktop/root/usr/local/share/studio")
@@ -13,10 +14,24 @@ for a in ("setup", "setup", "day", "swift"):
         assert s.read(key) == expected, (key, s.read(key), expected)
     assert s.read(s.native.PANELS) == [1, 2]
     assert s.read(s.native.PLUGINS)[0] == 201
-    assert s.read(("xfwm4", "/general/box_resize", "bool")) == "true"
+    assert all(s.read(k) == "false" for k in s.LIVE_WINDOWS)
     assert s.read(("xsettings", "/Gtk/EnableAnimations", "bool")) == "false"
     assert (s.native.PANEL_DIR / "launcher-207/gold-207.desktop").exists()
     print(a, "ok")
+for profile in ("low", "high", "custom"):
+    s.apply(profile)
+    assert all(s.read(k) == "false" for k in s.LIVE_WINDOWS)
+for version in (1, 2):
+    data = s.state()
+    data["native_version"] = version
+    for key in s.LIVE_WINDOWS:
+        data["keys"]["|".join(key)] = {"before": baseline[key], "after": "true"}
+        s.write(key, "true")
+    (s.STATE / "state.json").write_text(json.dumps(data))
+    s.apply("setup")
+    assert all(s.read(k) == "false" for k in s.LIVE_WINDOWS)
+    assert s.state()["native_version"] == 2
+print("profiles and outline migrations ok")
 s.apply("focus")
 assert s.read(s.ICONS) == "0"
 s.apply("focus")

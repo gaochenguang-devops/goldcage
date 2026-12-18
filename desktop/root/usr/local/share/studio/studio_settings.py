@@ -14,6 +14,12 @@ STUDIO = "/usr/local/bin/box-studio"
 MODES = {"dusk": "暮色", "day": "晨光", "swift": "轻量"}
 
 
+# With compositing off, XFWM outline operations grab X11 and can block
+# the remote client's mouse release, leaving the entire session frozen.
+LIVE_WINDOWS = {("xfwm4", "/general/" + name, "bool"): "false"
+                for name in ("box_move", "box_resize")}
+
+
 # Query the running session directly. No process per property, no parsing localized output.
 def xfconf(method, types, *params):
     return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
@@ -62,8 +68,7 @@ def settings(mode):
         ("xsettings", "/Xft/HintStyle", "string"): "hintslight",
         ("xsettings", "/Xft/RGBA", "string"): "none",
         ("xfwm4", "/general/use_compositing", "bool"): "false",
-        ("xfwm4", "/general/box_resize", "bool"): "true",
-        ("xfwm4", "/general/box_move", "bool"): "true" if swift else "false",
+        **LIVE_WINDOWS,
     }
     if read((PANEL, "/panels/panel-1/size", "uint")) is not None:
         result.update({
@@ -93,10 +98,21 @@ def apply(action):
         data = state()
         keys = data["keys"]
         changes, files = {}, {}
+        if action == "setup":
+            # Repair only outline settings previously enabled by Studio.
+            for key, value in LIVE_WINDOWS.items():
+                record = keys.get("|".join(key), {})
+                if record.get("after") == "true" and read(key) == "true":
+                    changes[key] = value
+            if data.get("native_version") == 2:
+                if not changes:
+                    return
+                action = "migrate"
         if action == "setup" and data.get("native_version") == 1:
             ids = read(native.PLUGINS)
             if ids == keys.get("|".join(native.PLUGINS), {}).get("after") and data.get("native_files"):
-                changes, files = native.editor_pin(ids, read)
+                pins, files = native.editor_pin(ids, read)
+                changes.update(pins)
                 data["native_files"].update({str(f.relative_to(HOME)): native.digest(v.encode())
                                              for f, v in files.items()})
             data["native_version"] = 2
@@ -112,8 +128,6 @@ def apply(action):
         elif action == "migrate":
             pass
         elif action == "setup":
-            if data.get("native_version") == 2:
-                return
             if not data.get("installed") and read(HOTKEY) is None:
                 changes[HOTKEY] = STUDIO
             stock = (not data.get("installed") and
@@ -173,11 +187,8 @@ def apply(action):
                 data["native_files"] = {str(f.relative_to(HOME)): native.digest(v.encode())
                                         for f, v in files.items()}
 
-        if action in MODES or action in ("low", "high", "custom") or (action == "setup" and data.get("mode")):
-            profile = data.get("performance", "custom")
-            outline = profile == "low" or (profile == "custom" and data.get("mode") == "swift")
-            changes[("xfwm4", "/general/box_move", "bool")] = "true" if outline else "false"
-            changes[("xfwm4", "/general/box_resize", "bool")] = "false" if profile == "high" else "true"
+        if action in ("low", "high", "custom"):
+            changes.update(LIVE_WINDOWS)
         undo, prior = {}, {}
         try:
             for path, text in files.items():

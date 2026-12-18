@@ -42,10 +42,8 @@ services:
         HTTPS_PROXY: ${PROXY_URL:-}
         http_proxy: ${PROXY_URL:-}
         https_proxy: ${PROXY_URL:-}
-        # 微软的 VS Code 下载 CDN 在国内可以直连且很快，经代理反而只有几十 KB/s；构建时让它绕过代理，
-        # 其余下载（GitHub 上的 Codex、Google / Claude 软件源）仍走 PROXY_URL
-        NO_PROXY: localhost,127.0.0.1,::1,vscode.download.prss.microsoft.com
-        no_proxy: localhost,127.0.0.1,::1,vscode.download.prss.microsoft.com
+        NO_PROXY: localhost,127.0.0.1,::1
+        no_proxy: localhost,127.0.0.1,::1
     image: ${DESKTOP_IMAGE:-goldcage-desktop:latest}
     network_mode: "service:net"
     depends_on:

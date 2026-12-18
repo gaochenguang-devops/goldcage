@@ -1,20 +1,4 @@
-<p align="center">
-  <img src="docs/assets/banner.jpg" alt="GoldCage 的形象：关在金色鸟笼里的橙发少女「Claude 大小姐 · 金丝笼」" width="100%">
-</p>
 
-<h1 align="center">GoldCage · 金丝笼</h1>
-
-<p align="center">
-  <b>给 Claude 一只金丝笼。</b>在 Docker 里运行的隔离 Linux 桌面，内置 Claude 桌面版和浏览器，支持 Claude Code 与 Codex CLI。<br>
-  全部流量经宿主机代理，代理一断就断网；每台安装身份随机；一台电脑可以多开。
-</p>
-
-<p align="center">
-  <a href="LICENSE"><img alt="许可：PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-b03a2e"></a>
-  <img alt="宿主机：macOS / Windows" src="https://img.shields.io/badge/host-macOS%20%7C%20Windows-5c1022">
-  <img alt="架构：arm64 / amd64" src="https://img.shields.io/badge/arch-arm64%20%7C%20amd64-5c1022">
-  <img alt="运行在 Docker Desktop" src="https://img.shields.io/badge/runs%20on-Docker%20Desktop-c9a24a">
-</p>
 
 <p align="center">
   <a href="#快速部署">快速开始</a> ·
@@ -49,13 +33,13 @@
 
 传统方案通常把 Claude 塞进 Parallels / VMware / UTM 等完整虚拟机里，但存在三个老大难问题：**磁盘与内存占用极大、无法发挥宿主机真实硬件性能、且容易因手动装中文环境/代理配置疏漏暴露环境特征**。GoldCage 从架构上解决了这三点：
 
-| 维度 | 传统虚拟机方案 | GoldCage（Docker 隔离大脑 + 宿主机身体） |
-|---|---|---|
-| **空间与内存占用** | 动辄占用 30–60 GB 磁盘，且常驻切走大块内存 | 镜像仅 ~5.7 GB，CPU/内存按需动态占用，空闲极低，数据卷 `external: true` 防误删 |
-| **算力与硬件性能** | 受限于虚拟化层，编译、渲染、本地工具严重缩水 | 通过内置 `hostrun` + 目录映射（`/workspace/*`、`/skills`），重活直接交给物理机 100% 满血跑 |
-| **网络与 DNS 防泄漏** | 依赖手工设代理，易遗漏裸 TCP/UDP/DNS 或分流直连 | 独立 `sing-box` TUN 透明网关接管全流量与远端 DoH，无明文代理变量，**宿主机断代理自动硬断流（Kill-Switch）** |
-| **环境纯净度** | 容易残留中文输入法、浏览器同步中文、错误时区 | 锁死 `America/Los_Angeles` / `en_US.UTF-8`、无输入法进程、Chrome 策略锁纯英文并禁偏好同步、无真机 DMI/MAC/WiFi/蓝牙、每台独立随机的主机名、硬件身份和 `machine-id` |
-| **应用与维护** | 手工设置启动器和升级 | 提供原生快捷栏、Studio 与 CLI 入口；应用更新和桌面重建分开操作 |
+| 维度              | 传统虚拟机方案                        | GoldCage（Docker 隔离大脑 + 宿主机身体）                                                                                         |
+| --------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **空间与内存占用**     | 动辄占用 30–60 GB 磁盘，且常驻切走大块内存     | 镜像仅 ~5.7 GB，CPU/内存按需动态占用，空闲极低，数据卷 `external: true` 防误删                                                                |
+| **算力与硬件性能**     | 受限于虚拟化层，编译、渲染、本地工具严重缩水         | 通过内置 `hostrun` + 目录映射（`/workspace/*`、`/skills`），重活直接交给物理机 100% 满血跑                                                    |
+| **网络与 DNS 防泄漏** | 依赖手工设代理，易遗漏裸 TCP/UDP/DNS 或分流直连 | 独立 `sing-box` TUN 透明网关接管全流量与远端 DoH，无明文代理变量，**宿主机断代理自动硬断流（Kill-Switch）**                                               |
+| **环境纯净度**       | 容易残留中文输入法、浏览器同步中文、错误时区         | 锁死 `America/Los_Angeles` / `en_US.UTF-8`、无输入法进程、Chrome 策略锁纯英文并禁偏好同步、无真机 DMI/MAC/WiFi/蓝牙、每台独立随机的主机名、硬件身份和 `machine-id` |
+| **应用与维护**       | 手工设置启动器和升级                     | 提供原生快捷栏、Studio 与 CLI 入口；应用更新和桌面重建分开操作                                                                                 |
 
 ## 原生桌面
 
@@ -70,26 +54,35 @@
 ## 特性一览
 
 - **VS Code 与 Codex 更新**：桌面双击 **Update Codex & VS Code**。可用 `box-dev-update --check` 只检查版本，[查看单独更新命令](docs/deployment.md#开发工具更新)。
+
 - **性能模式**：工作台 → 桌面设置，选择低配置（30 FPS）或高性能（60 FPS）。拖动与采样即时调整，重启桌面容器后切换串流参数。默认跟随部署配置。
+
 - **Studio 2.0**：右键置顶应用、查看实时流量，在「项目」联动编辑器与终端，或进入「更新中心」确认更新及回退。详见 [工作台说明](docs/studio.md)。
+
 - **Studio 快速启动**：`Ctrl + Alt + G` 打开工作台，首页按 `5` 启动 Codex CLI，按 `6` 用 VS Code 打开 `/workspace/code`。Codex 优先使用用户已安装的 CLI，否则直接使用镜像内置版。`Update Claude` 不更新 Codex。
 
 - **开箱即用的 Claude 全家桶**
+  
   - **Claude Desktop**：官方 Linux 桌面端（支持 `arm64` / `amd64`）
   - **Claude Code CLI**：首次打开时确认安装，桌面快捷方式带 `--chrome` 参数
   - **Claude Duet**：桌面独立 Web App 入口（`https://claude.ai/duet`）
   - **Google Chrome + 官方 Claude 插件**：通过 Chrome 托管策略（`ExtensionInstallForcelist`）自动预装官方 **Claude in Chrome** 插件（`fcoeoabgfenejglbffodgkkbkcdhcgfn`）并随 Chrome 自动保持最新
   - **一键升级（`Update Claude`）**：桌面图标 / 应用菜单 / 终端 `box-update` 同步检查升级 Claude Desktop、Claude Code CLI、Chrome 及插件托管策略
+
 - **零泄漏透明全局代理 + 断流保护（Kill-Switch）**
+  
   - 独立 `net` sidecar（`sing-box` TUN）接管全部出站流量与 DoH DNS，容器内无需暴露明文 `HTTP_PROXY` 环境变量
   - 强制锁死 `/etc/resolv.conf` 走 `tun0` 远端 DoH，防止裸 DNS 泄漏
   - 无 `direct` 兜底出站：宿主机代理异常中断时，容器直接断网，**不会回退直连泄露真实 IP**
   - `desktop` 容器本身无 `NET_ADMIN` / `SYS_ADMIN` / `SYS_TIME` 权限，即便容器内使用 `sudo` 也无法改路由、绕过代理或篡改系统时钟
+
 - **环境与显示优化**
+  
   - 默认固定美国洛杉矶时区与美区英文环境（`America/Los_Angeles` / `en_US.UTF-8`）
   - 每台安装首次启动时随机生成主机名、硬件身份（厂商、型号、序列号、UUID）和 `machine-id`：取值像真实的商用电脑，存在数据卷里不再变化，不同安装之间互不相同
   - 桌面会话启动前清掉容器配置用的环境变量，桌面里的程序看到的是普通桌面的环境
   - Retina 屏通常用 `BOX_SCALE=2`，1080p 屏可用 `1`。默认多线程 H.264、4:2:0、目标 60 FPS；可在 `.env` 调整串流参数，实际帧率取决于负载。
+
 - **一机多开**：同一台电脑可以同时运行多套，每套有独立的端口、数据卷（可以各登录一个账号）、主机名、硬件身份和上游代理，见下文"一机多开"
 
 ---
@@ -146,6 +139,7 @@ cp proxy/sing-box.json.example proxy/sing-box.json
 ```
 
 1. 编辑 `proxy/sing-box.json`，将 `outbounds[0].server_port` 改为你的宿主机 SOCKS5 代理端口（例如 `7890`）：
+   
    ```json
    "outbounds": [
      {
@@ -158,6 +152,7 @@ cp proxy/sing-box.json.example proxy/sing-box.json
    ]
    ```
 2. 编辑 `.env`，将 `PROXY_URL` 设为 HTTP 代理地址，只有混合端口才与上一步相同（构建镜像时用 HTTP 协议访问）；如需在容器内直接操作宿主机的 skill 库、桌面、下载或代码目录（并由 `hostrun` 自动换算到宿主机满血执行），按需配置以下映射（全部支持自定义目录）：
+   
    ```env
    PROXY_URL=http://host.docker.internal:7890
    # 可选：自定义宿主机目录映射（容器内统一挂载在 /skills 与 /workspace/*）
@@ -169,9 +164,9 @@ cp proxy/sing-box.json.example proxy/sing-box.json
 
 > **macOS 快捷方式**：首次直接双击 `mac/start.command` 时，如果未创建 `.env` 和 `proxy/sing-box.json`，脚本会自动从模板复制并询问代理：代理软件在这台电脑上时只填端口；代理在局域网另一台电脑上时填 `IP:端口`（那台电脑的代理要开启"允许局域网连接"）。填完会当场测试能不能连通，再询问共享目录。
 > 若 macOS 15+ 提示无法打开下载的脚本，可在项目目录执行一次：`xattr -dr com.apple.quarantine .`
->
+> 
 > **Windows 快捷方式**：首次双击 `windows\start.bat` 时，脚本同样会从模板生成配置、询问代理（填法同上）并当场测试，再询问数据目录，并按 Windows 的显示缩放设置 `BOX_SCALE`：200% 及以上用 2，其余用 1。启动完成后，用 Chrome（没有时用 Edge）的独立应用窗口打开桌面并最大化。代理软件请用全局模式：规则模式下国内网站会直连，暴露真实 IP，双击 `windows\check.bat` 可以看到两个出口是否一致。
->
+> 
 > **桌面图标**：第一次启动成功后，脚本会在桌面放一个「GoldCage 金丝笼」图标（Mac 上是一个小程序，Windows 上是浏览器快捷方式）。双击它直接用 Chrome（Windows 上没有 Chrome 时用 Edge）的独立窗口打开 `http://127.0.0.1:3000`，不经过脚本。容器常驻后台，所以请把 Docker Desktop 设成开机自启（Settings → General → Start Docker Desktop when you sign in）。端口或项目位置变了，下次启动会自动更新图标；把图标删掉后，脚本不会再放回来。
 
 ### 3. 构建并启动
@@ -195,7 +190,7 @@ http://127.0.0.1:3000
 ```
 
 > 只能用 `127.0.0.1` 或 `localhost` 打开：网页客户端需要浏览器的安全上下文，换成其他地址的 HTTP 会提示需要 HTTPS。
->
+> 
 > `compose.yaml` 固定了默认项目名 `goldcage`。同一台电脑上不要在另一个目录再启动一份，否则会替换掉正在运行的那套容器。需要多套并存时，用 `mac/new-instance.command` 或下文"一机多开"的方式。
 
 ---
@@ -206,15 +201,15 @@ http://127.0.0.1:3000
 
 ## 日常操作入口
 
-| 操作 | 桌面内操作 | Mac 脚本 | Windows 脚本 | 命令行 |
-|---|---|---|---|---|
-| 启动桌面（已经在运行就直接打开窗口；有多套时会让你选一套或全部） | — | 双击 `mac/start.command`，之后也可以双击桌面图标 | 双击 `windows\start.bat`，之后也可以双击桌面图标 | `docker compose up -d` |
-| 停止桌面（同上） | — | 双击 `mac/stop.command` | 双击 `windows\stop.bat` | `docker compose stop` |
-| **新建一套（多开）** | — | 双击 `mac/new-instance.command` | — | 见下文"一机多开" |
-| **一键升级 Claude 全家桶** | 双击桌面 **`Update Claude`** | 双击 `mac/update.command` | 双击 `windows\update.bat` | `docker compose exec -u root desktop box-update` |
-| 隐私与网络出口自检 | 终端运行 `box-check` | 双击 `mac/check.command` | 双击 `windows\check.bat` | `docker compose exec -u root desktop box-check` |
-| 修改共享 / 数据目录 | — | 双击 `mac/config.command` | 双击 `windows\config.bat` | 编辑 `.env` |
-| 更新镜像：更新了项目代码、改了 `desktop/` 后，或者想换上最新的底座（平时启动不会自动更新） | — | 双击 `mac/rebuild.command`（命名卷自动备份，`DATA_DIR` 需自行备份；有旧镜像时可回滚；`--check` 构建并检查但不停止桌面） | 双击 `windows\rebuild.bat`（备份并校验 `/config`，切换失败时尝试恢复旧镜像） | `docker compose build --pull` 后 `docker compose up -d` |
+| 操作                                                  | 桌面内操作                    | Mac 脚本                                                                            | Windows 脚本                                             | 命令行                                                    |
+| --------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| 启动桌面（已经在运行就直接打开窗口；有多套时会让你选一套或全部）                    | —                        | 双击 `mac/start.command`，之后也可以双击桌面图标                                                | 双击 `windows\start.bat`，之后也可以双击桌面图标                     | `docker compose up -d`                                 |
+| 停止桌面（同上）                                            | —                        | 双击 `mac/stop.command`                                                             | 双击 `windows\stop.bat`                                  | `docker compose stop`                                  |
+| **新建一套（多开）**                                        | —                        | 双击 `mac/new-instance.command`                                                     | —                                                      | 见下文"一机多开"                                              |
+| **一键升级 Claude 全家桶**                                 | 双击桌面 **`Update Claude`** | 双击 `mac/update.command`                                                           | 双击 `windows\update.bat`                                | `docker compose exec -u root desktop box-update`       |
+| 隐私与网络出口自检                                           | 终端运行 `box-check`         | 双击 `mac/check.command`                                                            | 双击 `windows\check.bat`                                 | `docker compose exec -u root desktop box-check`        |
+| 修改共享 / 数据目录                                         | —                        | 双击 `mac/config.command`                                                           | 双击 `windows\config.bat`                                | 编辑 `.env`                                              |
+| 更新镜像：更新了项目代码、改了 `desktop/` 后，或者想换上最新的底座（平时启动不会自动更新） | —                        | 双击 `mac/rebuild.command`（命名卷自动备份，`DATA_DIR` 需自行备份；有旧镜像时可回滚；`--check` 构建并检查但不停止桌面） | 双击 `windows\rebuild.bat`（备份并校验 `/config`，切换失败时尝试恢复旧镜像） | `docker compose build --pull` 后 `docker compose up -d` |
 
 Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command work`、`mac/rebuild.command --check work`。命令行方式操作某一套时，加上项目名和它的 env 文件：`docker compose -p goldcage-work --env-file .env --env-file instances/work/.env <命令>`。
 
@@ -223,6 +218,7 @@ Mac 脚本也可以在终端里带实例名运行，例如 `mac/start.command wo
 ## 一机多开（多个账号）
 
 同一台电脑可以同时运行多套 GoldCage。每套互相独立：
+
 - **数据卷**：登录状态、Chrome 资料、Claude Code 各存各的，可以各登录一个账号；
 - **端口**：默认实例用 3000，新实例从 3100 起自动分配，浏览器里分别打开；
 - **身份**：主机名、硬件身份、machine-id 各自随机生成；
@@ -241,6 +237,7 @@ docker compose -p goldcage-work --env-file .env --env-file instances/work/.env u
 **内存**：每套空闲时约占 1–2 GB，打开 Claude 和 Chrome 后会更多。每多开一套，建议在 Docker Desktop 里多分配 4–6 GB，并按需调低各套 `.env` 里的 `MEM_LIMIT`。
 
 **删除一套**（会永久删除这套的登录状态等数据，先确认不再需要）：
+
 ```bash
 docker compose -p goldcage-work --env-file .env --env-file instances/work/.env down
 docker volume rm desktop-work_config
@@ -266,6 +263,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 
 1. 在宿主机开启 SSH（macOS：**系统设置 → 通用 → 共享 → 远程登录**）。
 2. 在容器终端运行：
+   
    ```bash
    box-hostrun-setup --host-user <你的宿主机用户名>
    ```
@@ -282,6 +280,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
   - `net` 与 `desktop` 均已配置 `restart: unless-stopped`，配合 Docker Desktop 开机自启，电脑重启后容器会自动拉起。
   - 数据卷（名字见 `.env` 的 `DATA_VOLUME`，含所有登录态、Chrome 资料、Claude Code、SSH 密钥、身份文件）已在 `compose.yaml` 设为 `external: true`，即使误执行 `docker compose down -v` **也不会删除该卷**。旧版本安装没有设置 `DATA_VOLUME` 时，沿用原来的 `claudebox-home`。
   - 如需备份数据卷到本机压缩包（把 `desktop_config` 换成你的卷名），或者直接用 `mac/rebuild.command`，它会备份命名卷（使用 `DATA_DIR` 时需自行备份宿主机目录）。备份前请保存工作并停止写入：
+    
     ```bash
     docker run --rm -v desktop_config:/src:ro -v "$PWD":/bak alpine tar czf /bak/desktop_config-backup.tar.gz -C /src .
     ```
@@ -320,11 +319,13 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 本项目自己的代码、脚本、配置和文档，按 **[PolyForm Noncommercial License 1.0.0](LICENSE)** 授权（SPDX：`PolyForm-Noncommercial-1.0.0`）。这是"源码公开、禁止商用"的许可证，不属于 OSI 定义的开源许可证。
 
 **允许（免费）：**
+
 - 个人使用：个人学习、研究、实验、测试、爱好项目、私人娱乐，前提是没有预期的商业用途；
 - 非营利机构使用：慈善组织、教育机构、公共研究机构、公共安全或卫生机构、环保组织、政府机构；
 - 在上述用途范围内复制、修改、二次分发，但必须附上许可证全文（或其网址），并保留 LICENSE 开头以 `Required Notice:` 开头的版权声明行。
 
 **不允许：**
+
 - 任何商业用途。例如：公司或个人用它开展业务、拿它做付费服务或付费产品、把它或修改版出售或打包出售。公司内部用于业务也算商业用途。
 
 需要商用授权，请先通过 GitHub 联系[项目维护者](https://github.com/jidouqie)。以上只是通俗说明，一切以 [LICENSE](LICENSE) 原文为准。
@@ -336,6 +337,7 @@ Windows 脚本暂时只管理默认实例，多开请用上面的命令行方式
 ### 第三方软件
 
 本仓库只包含 GoldCage 自己的脚本、配置和文档，不包含任何第三方程序。下列软件分别在构建、启动或用户确认安装时获取。它们各自遵循自己的许可证或服务条款，不受本项目许可证约束，也不因本项目而获得额外授权：
+
 - LinuxServer.io 的 `webtop` 底座镜像，以及其中的 Selkies、XFCE、Debian 软件包；
 - `ghcr.io/sagernet/sing-box`；
 - Claude 桌面版、Claude Code（Anthropic）和 Claude in Chrome 插件；
