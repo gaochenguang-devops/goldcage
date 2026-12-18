@@ -14,6 +14,7 @@ sys.path.insert(0, str(ASSETS))
 sys.dont_write_bytecode = True
 import studio_settings as prefs
 import studio_projects as projects
+import studio_services as services
 
 if len(sys.argv) == 2 and sys.argv[1] in ("--setup", "--restore", "--uninstall"):
     prefs.apply(sys.argv[1][2:])
@@ -124,8 +125,8 @@ class Studio(Gtk.ApplicationWindow):
         bar.add(label("GoldCage", "brand"))
         fill(bar, label("STUDIO  2.0", "edition"))
         self.tabs = [button(title, lambda i=i: self.page(i), "tab") for i, title in
-                     enumerate(["工作台", "桌面设置", "项目", "更新中心"])]
-        for index in (2, 3, 0, 1):
+                     enumerate(["工作台", "桌面设置", "项目", "更新中心", "服务"])]
+        for index in (4, 2, 3, 0, 1):
             bar.add(self.tabs[index])
         base.add(bar)
         self.scroll = Gtk.ScrolledWindow()
@@ -139,6 +140,7 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.add_named(self.options(), "1")
         self.stack.add_named(self.projects(), "2")
         self.stack.add_named(self.updates(), "3")
+        self.stack.add_named(self.services(), "4")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -476,6 +478,84 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
 
+    def services(self):
+        page = row(12, True)
+        header = row()
+        fill(header, label("本地服务", "title"))
+        self.service_count = label("", "muted")
+        header.add(self.service_count)
+        self.protocol = Gtk.ComboBoxText()
+        for scheme in ("HTTP", "HTTPS"):
+            self.protocol.append_text(scheme)
+        self.protocol.set_active(0)
+        header.add(self.protocol)
+        self.refresh_button = button("刷新", self.refresh_services, "primary")
+        header.add(self.refresh_button)
+        page.add(header)
+        page.add(label("仅列出当前容器网络的 TCP 监听。请只预览确认提供网页的服务。", "small"))
+        self.service_rows = row(6, True)
+        page.add(self.service_rows)
+        return page
+
+    def refresh_services(self):
+        if not self.refresh_button.get_sensitive():
+            return
+        self.refresh_button.set_sensitive(False)
+        self.service_count.set_text("正在读取…")
+
+        def load():
+            try:
+                items = services.listeners()
+            except (OSError, subprocess.SubprocessError):
+                items = None
+            GLib.idle_add(self.show_services, items)
+
+        threading.Thread(target=load, daemon=True).start()
+
+    def show_services(self, items):
+        if not self.get_realized():
+            return False
+        self.refresh_button.set_sensitive(True)
+        for child in self.service_rows.get_children():
+            child.destroy()
+        if items is None:
+            self.service_count.set_text("读取失败，请检查 ss 命令")
+            return False
+        self.service_count.set_text(f"{len(items)} 个监听地址" if items else "没有 TCP 监听")
+        for item in items:
+            line = styled(row(10), "meters")
+            line.add(label(str(item.port), "gold"))
+            address = label(item.address, "small")
+            address.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            address.set_tooltip_text(item.address)
+            fill(line, address)
+            process = label(item.process, "small")
+            process.set_ellipsize(Pango.EllipsizeMode.END)
+            process.set_tooltip_text(item.process)
+            fill(line, process)
+            for action in ("复制网址", "预览"):
+                control = button(action, lambda s=item, a=action: self.open_service(s, a))
+                if not item.preview_url("http"):
+                    control.set_sensitive(False)
+                    control.set_tooltip_text("只支持回环地址或监听所有接口的服务")
+                line.add(control)
+            self.service_rows.add(line)
+        self.service_rows.show_all()
+        return False
+
+    def open_service(self, item, action):
+        url = item.preview_url(self.protocol.get_active_text().lower())
+        if not url:
+            return
+        if action == "复制网址":
+            Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(url, -1)
+            return self.note("已复制 · " + url)
+        try:
+            Gio.AppInfo.launch_default_for_uri(url, None)
+            self.note("已请求打开 · " + url)
+        except GLib.Error as exc:
+            self.note(str(exc), True)
+
     def updates(self):
         page = row(12, True)
         page.add(label("更新中心", "title"))
@@ -593,6 +673,8 @@ class Studio(Gtk.ApplicationWindow):
         self.note("任务失败，可查看日志后重试" if failed else "任务结束，请查看版本及输出", failed)
 
     def page(self, index):
+        if index == 4:
+            self.refresh_services()
         if index == 3:
             self.run_job("versions")
         if index == 1:

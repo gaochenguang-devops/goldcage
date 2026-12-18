@@ -20,6 +20,7 @@
   <a href="#快速部署">快速开始</a> ·
   <a href="docs/deployment.md">部署与升级</a> ·
   <a href="docs/studio.md">原生桌面与 Studio</a> ·
+  <a href="CHANGELOG.md">更新记录</a> ·
   <a href="docs/architecture.md">技术架构</a> ·
   <a href="#一机多开多个账号">一机多开</a> ·
   <a href="docs/architecture.md#10-安全模型与已知限制">已知限制</a> ·
@@ -67,6 +68,17 @@
 
 **第一次使用**请看[部署指南](docs/deployment.md#首次部署)；**已经安装旧版**请看[原地升级](docs/deployment.md#升级已有实例)。只想调整桌面和画质？看[Studio 使用说明](docs/studio.md)。
 
+## 开发者常用操作
+
+| 想做什么 | 操作 |
+|---|---|
+| 继续上次开发 | 按 `Ctrl + Alt + G` →「项目」，选择收藏或最近目录，查看 Git 改动，启动 VS Code、Codex 或 Claude Code |
+| 预览本地网页 | 启动开发服务器后，打开「服务」，按端口找到对应进程，选择 HTTP 或 HTTPS，点击「预览」 |
+| 排查端口占用 | 在「服务」点击「刷新」，查看监听地址和可见的进程名、PID |
+| 检查开发环境 | 在桌面终端运行 `gc doctor`，自动化脚本可用 `gc doctor --json` |
+
+「服务」仅在容器内预览，不会向宿主机发布端口。TCP 列表也包含数据库等非网页服务。详见[使用示例](docs/studio.md#本地服务)和[更新记录](CHANGELOG.md)。
+
 ## 特性一览
 
 - **VS Code 与 Codex 更新**：桌面双击 **Update Codex & VS Code**。可用 `box-dev-update --check` 只检查版本，[查看单独更新命令](docs/deployment.md#开发工具更新)。
@@ -98,6 +110,7 @@
 
 ```text
 goldcage/
+├─ CHANGELOG.md                 更新记录与升级提示
 ├─ compose.yaml                 容器编排（net 透明代理网关 + desktop 桌面）
 ├─ compose.dmi.yaml             DMI 硬件信息伪造覆盖层（按需自动启用）
 ├─ LICENSE                      许可证：PolyForm Noncommercial 1.0.0（禁止商用）

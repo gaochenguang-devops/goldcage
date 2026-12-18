@@ -111,6 +111,8 @@
 
 ### 原生 XFCE 与 Studio
 
+- `studio_services.py` 通过 `ss -H -ltnp` 分别读取当前网络命名空间的 IPv4 和 IPv6 TCP 监听，每次调用超时为 3 秒。Studio 在后台线程查询，回到 GTK 主线程更新列表。仅用户点预览时调用系统默认浏览器。
+
 - 登录时 `studio-setup.desktop` 调用 `box-studio --setup`。`studio_settings.py` 通过会话 D-Bus 操作 Xfconf，记录改动前后的键值；`native_desktop.py` 管理面板、快捷键、窗口行为和终端配色。迁移已有 Studio 配置时保留已选风格。语言和时区不由这些模块设置。
 - 原版单面板且无冲突时，新增 XFCE 的 `panel-2`，使用插件编号 201–211。快捷方式保存在用户的 `.config/xfce4/panel/`；不覆盖已有的 `gtk.css`。首次增减面板时重载 `xfce4-panel`，无需让 Studio 常驻。
 - `desktop-resize-watch` 监听 XRandR 事件，尺寸稳定 400 ms 后检查几何变化，按需调用 `xfdesktop --reload`，不退出桌面。`box-launchers` 保留图标位置，仅对校验匹配的项目桌面入口设置可信标记。
