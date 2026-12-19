@@ -243,3 +243,36 @@ def apply(action):
             time.sleep(0.4)
             for path in files:
                 path.unlink(missing_ok=True)
+
+
+SECTIONS = {"welcome": "Welcome", "resources": "Resource trends", "apps": "Quick launch",
+            "workspace": "Projects & services", "folders": "Folders"}
+
+
+def dashboard_settings():
+    defaults = {"transparency": 50, "order": list(SECTIONS), "hidden": []}
+    try:
+        data = json.loads((STATE / "dashboard.json").read_text())
+    except (OSError, ValueError):
+        return defaults
+    if not isinstance(data, dict):
+        return defaults
+    level = data.get("transparency")
+    if type(level) is int and 0 <= level <= 100:
+        defaults["transparency"] = level
+    for key in ("order", "hidden"):
+        values = data.get(key)
+        if isinstance(values, list):
+            valid = list(dict.fromkeys(v for v in values if isinstance(v, str) and v in SECTIONS))
+            if key == "order":
+                defaults[key] = valid + [v for v in SECTIONS if v not in valid]
+            elif len(valid) < len(SECTIONS):
+                defaults[key] = valid
+    return defaults
+
+
+def save_dashboard(data):
+    STATE.mkdir(parents=True, exist_ok=True)
+    temp = STATE / "dashboard.tmp"
+    temp.write_text(json.dumps(data))
+    temp.replace(STATE / "dashboard.json")

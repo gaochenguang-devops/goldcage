@@ -110,3 +110,42 @@ window.tabs[0].clicked()
 tick()
 window.destroy()
 print("PASS Studio 3 navigation, command search, no results, themes, focus and restore")
+
+window = ui["Studio"](app)
+window.page(1)
+window.customize.set_expanded(True)
+tick(.35)
+assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
+for level in (0, 100, 73):
+    window.glass.set_value(level)
+    assert window.level_text.get_text() == f"{level}%"
+window.theme_switch.clicked()
+assert window.glass.get_value() == 73
+window.editors["resources"][1].clicked()
+window.editors["folders"][2].clicked()
+window.destroy()  # Flush before the debounce timeout.
+window = ui["Studio"](app)
+tick()
+assert window.glass.get_value() == 73
+assert not window.sections["resources"].get_visible()
+assert window.home.get_children()[-2] == window.sections["folders"]
+assert not window.meters[1][2].values
+window.page(1)
+for key in ("welcome", "apps", "workspace"):
+    window.editors[key][1].clicked()
+assert not window.editors["folders"][1].get_sensitive()
+window.reset_layout()
+assert window.layout["order"] == list(prefs.SECTIONS) and not window.layout["hidden"]
+assert window.glass.get_value() == 73
+window.glass.set_value(50)
+window.page(0)
+tick(.4)
+assert window.meters[1][2].values
+assert prefs.dashboard_settings() == window.layout
+window.destroy()
+config = prefs.STATE / "dashboard.json"
+config.write_text('{"order":["apps","apps",{}],"hidden":"oops","transparency":101}')
+assert prefs.dashboard_settings()["order"] == ["apps","welcome","resources","workspace","folders"]
+config.write_text("{")
+assert prefs.dashboard_settings() == {"order":list(prefs.SECTIONS),"hidden":[],"transparency":50}
+print("PASS glass extremes, theme change, dashboard order, persistence, reset and invalid data")

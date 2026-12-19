@@ -113,6 +113,10 @@ class Studio(Gtk.ApplicationWindow):
         self.set_position(Gtk.WindowPosition.CENTER)
         self.theme_css = Gtk.CssProvider()
         self.light = None
+        self.layout = prefs.dashboard_settings()
+        self.pending_save = None
+        self.connect("destroy", self.flush_layout)
+        self.glass_css = Gtk.CssProvider()
         screen = self.get_screen()
         Gtk.StyleContext.add_provider_for_screen(screen, self.theme_css, 800)
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css))
@@ -124,6 +128,8 @@ class Studio(Gtk.ApplicationWindow):
         self.add(base)
         body = row(0)
         fill(base, body)
+        Gtk.StyleContext.add_provider_for_screen(screen, self.glass_css, 800)
+        self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.glass_css))
         self.palette = None
         self.releases = shell.releases(ASSETS / "CHANGELOG.en.md")
         body.add(shell.sidebar(self))
@@ -173,6 +179,7 @@ class Studio(Gtk.ApplicationWindow):
         self.connect("window-state-event", self.window_state)
         self.refresh_controls()
         self.show_all()
+        self.sync_layout()
         self.page(0)
 
     def window_state(self, widget, event):
@@ -219,7 +226,8 @@ class Studio(Gtk.ApplicationWindow):
         top = row()
         fill(top, label("Quick launch", "title"))
         top.add(label(f"Press 1–{len(APPS)} to launch", "muted"))
-        page.add(top)
+        launch = row(10, True)
+        launch.add(top)
         self.order_file = prefs.STATE / "app-order"
         if self.order_file.is_file():
             order = self.order_file.read_text().splitlines()
@@ -239,7 +247,8 @@ class Studio(Gtk.ApplicationWindow):
             tile.set_tooltip_text(name + " · Right-click to pin first and update shortcuts")
             tile.connect("button-press-event", self.move_first, cards)
             cards.add(tile)
-        page.add(cards)
+        launch.add(cards)
+        page.add(launch)
         panels = row(10, homogeneous=True)
         project = styled(row(6, True), "meters panel")
         header = row()
@@ -269,7 +278,8 @@ class Studio(Gtk.ApplicationWindow):
         services_panel.add(self.quick_services)
         panels.add(services_panel)
         page.add(panels)
-        page.add(label("Folders", "title"))
+        directories = row(10, True)
+        directories.add(label("Folders", "title"))
         folders = row(12, homogeneous=True)
         for title, path in FOLDERS:
             content = row()
@@ -279,7 +289,11 @@ class Studio(Gtk.ApplicationWindow):
             b = button(content, lambda p=path: self.open_dir(p))
             b.set_tooltip_text(str(path))
             folders.add(b)
-        page.add(folders)
+        directories.add(folders)
+        page.add(directories)
+        self.home = page
+        self.sections = {"welcome": hero, "resources": meters, "apps": launch,
+                         "workspace": panels, "folders": directories}
         return page
 
     def move_first(self, tile, event, cards):
@@ -297,6 +311,133 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
         return True
+
+    def layout_controls(self):
+        box = styled(row(5, True), "meters panel")
+        line = row()
+        fill(line, label("Glass transparency", "title"))
+        self.level_text = label("", "gold")
+        line.add(self.level_text)
+        line.add(button("Reset glass", lambda: self.glass.set_value(50)))
+        box.add(line)
+        self.glass = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        self.glass.set_draw_value(False)
+        self.glass.set_value(self.layout["transparency"])
+        self.glass.get_accessible().set_name("Glass transparency")
+        self.glass.connect("value-changed", self.adjust_glass)
+        line = row()
+        line.add(label("Solid", "small"))
+        fill(line, self.glass)
+        line.add(label("Clear", "small"))
+        box.add(line)
+        self.customize = Gtk.Expander(label="Dashboard layout")
+        box.add(self.customize)
+        self.layout_list = row(3, True)
+        self.customize.add(self.layout_list)
+        self.editors = {}
+        for key, name in prefs.SECTIONS.items():
+            line = row()
+            check = Gtk.CheckButton(label=name)
+            check.set_active(key not in self.layout["hidden"])
+            check.connect("toggled", self.toggle_section, key)
+            fill(line, check)
+            up = button("↑", lambda k=key: self.move_section(k, -1))
+            down = button("↓", lambda k=key: self.move_section(k, 1))
+            up.set_tooltip_text("Move " + name + " up")
+            down.set_tooltip_text("Move " + name + " down")
+            line.add(up)
+            line.add(down)
+            self.layout_list.add(line)
+            self.editors[key] = (line, check, up, down)
+        line = row()
+        fill(line, label("Keep at least one section visible.", "muted"))
+        line.add(button("Reset layout", self.reset_layout))
+        line.add(button("View dashboard", lambda: self.page(0)))
+        self.layout_list.add(line)
+        return box
+
+    def sync_layout(self):
+        order = self.layout["order"]
+        hidden = self.layout["hidden"]
+        for i, key in enumerate(order):
+            widget = self.sections[key]
+            self.home.reorder_child(widget, i)
+            widget.set_visible(key not in hidden)
+            line, check, up, down = self.editors[key]
+            self.layout_list.reorder_child(line, i)
+            check.set_sensitive(key in hidden or len(hidden) < len(order) - 1)
+            up.set_sensitive(i > 0)
+            down.set_sensitive(i < len(order) - 1)
+
+    def toggle_section(self, check, key):
+        if check.get_active():
+            self.layout["hidden"].remove(key)
+        else:
+            self.layout["hidden"].append(key)
+        self.sync_layout()
+        self.queue_save()
+
+    def move_section(self, key, delta):
+        order = self.layout["order"]
+        index = order.index(key)
+        order.insert(index + delta, order.pop(index))
+        self.sync_layout()
+        self.queue_save()
+
+    def reset_layout(self):
+        self.layout["order"] = list(prefs.SECTIONS)
+        for _, check, _, _ in self.editors.values():
+            check.set_active(True)
+        self.sync_layout()
+        self.queue_save()
+
+    def queue_save(self):
+        if self.pending_save:
+            GLib.source_remove(self.pending_save)
+        self.pending_save = GLib.timeout_add(250, self.save_layout)
+
+    def save_layout(self):
+        self.pending_save = None
+        try:
+            prefs.save_dashboard(self.layout)
+        except OSError as exc:
+            self.note(f"Could not save dashboard: {exc}", True)
+        return False
+
+    def flush_layout(self, *_):
+        if self.pending_save:
+            GLib.source_remove(self.pending_save)
+            self.save_layout()
+
+    def adjust_glass(self, scale):
+        self.layout["transparency"] = round(scale.get_value())
+        self.render_glass()
+        self.queue_save()
+
+    def render_glass(self):
+        level = self.layout["transparency"]
+        self.level_text.set_text(f"{level}%")
+        # The midpoint keeps the original theme. Fade only surfaces, never text.
+        if level == 50:
+            self.glass_css.load_from_data(b"")
+            return
+        solid = max(0, 1 - level / 50)
+        tint = min(1, (100 - level) / 50)
+        base = "248,251,255" if self.light else "18,30,49"
+        rail = "255,255,255" if self.light else "9,19,38"
+        start, end = (("255,255,255", .68), ("255,255,255", .33)) if self.light else (
+            ("202,226,255", .13), ("128,158,204", .055))
+        alpha = (.44 if self.light else .42) * tint
+        css = f"""
+        #studio .sidebar, #studio .toolbar, #studio .status {{
+            background:rgba({rail},{solid + (1-solid)*alpha:.4f});
+        }}
+        #studio .meters, #studio button:not(.tab):not(.selected):not(.primary):not(:hover):not(:active) {{
+            background-color:rgba({base},{solid:.4f});
+            background-image:linear-gradient(135deg,rgba({start[0]},{start[1]*tint:.4f}),
+                                                     rgba({end[0]},{end[1]*tint:.4f}));
+        }}"""
+        self.glass_css.load_from_data(css.encode())
 
     def options(self):
         page = row(8, True)
@@ -319,6 +460,7 @@ class Studio(Gtk.ApplicationWindow):
             cards.add(b)
             self.presets[mode] = b
         page.add(cards)
+        page.add(self.layout_controls())
         page.add(label("Streaming", "title"))
         self.profiles = {}
         line = row(8, homogeneous=True)
@@ -370,6 +512,7 @@ class Studio(Gtk.ApplicationWindow):
         if self.light != light:
             self.theme_css.load_from_path(str(ASSETS / ("studio-day.css" if light else "studio.css")))
             self.light = light
+            self.render_glass()
             self.theme_switch.get_child().set_text("☾  Dark" if light else "☀  Light")
         profile = data.get("performance", "custom")
         self.interval = 5 if profile == "low" else 2
@@ -872,7 +1015,8 @@ class Studio(Gtk.ApplicationWindow):
     def page(self, index):
         self.revision += 1
         self.heading.set_text(shell.PAGES[index][0])
-        if index in (0, 4):
+        workspace = index == 0 and "workspace" not in self.layout["hidden"]
+        if workspace or index == 4:
             self.refresh_services()
         if index == 3:
             self.run_job("versions")
@@ -882,7 +1026,7 @@ class Studio(Gtk.ApplicationWindow):
             ctx = b.get_style_context()
             (ctx.add_class if i == index else ctx.remove_class)("active")
         self.stack.set_visible_child_name(str(index))
-        if index in (0, 2):
+        if workspace or index == 2:
             self.project_changed()
         self.sync_sampler()
         self.scroll.get_vadjustment().set_value(0)
@@ -988,6 +1132,8 @@ class Studio(Gtk.ApplicationWindow):
         root = self.get_screen().get_root_window().get_geometry()
         scale = self.get_scale_factor()
         self.display_info.set_text(f"{root.width*scale} × {root.height*scale}    /    {scale}×")
+        if "resources" in self.layout["hidden"]:
+            return True
         for metric, label_, trend in self.meters:
             try:
                 text, fraction = metric()

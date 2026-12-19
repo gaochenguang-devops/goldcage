@@ -25,3 +25,5 @@
 `studio-day.png` 与 `studio-dusk.png` 来自 v2.4.2 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。
 
 `studio-projects.png` 是 v2.4.2 隔离测试环境中的项目页，使用临时 Git 仓库。
+
+`studio-layout.png` 来自 v2.5.0 隔离测试桌面，展示 70% 透明度和展开的首页布局设置。

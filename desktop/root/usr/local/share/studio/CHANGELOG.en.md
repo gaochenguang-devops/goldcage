@@ -1,5 +1,13 @@
 # Release notes
 
+## v2.5.0 · 2026-12-19
+
+### Glass transparency and dashboard layout
+
+- In Settings, adjust surface transparency from solid to clear. Text and icons stay opaque. Reset glass restores the original 50% setting.
+- Expand Dashboard layout to show, hide or reorder five sections. Keep at least one visible. Hidden resource trends stop sampling.
+- Changes save automatically. Reset layout restores the original sections without changing glass or app order.
+
 ## v2.4.2 · 2026-12-19
 
 ### English interface and refreshed icons
