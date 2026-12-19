@@ -41,3 +41,25 @@
 #studio .hero .clock {color:#172f50;}
 #studio .hero .date {color:#68441e;}
 #studio .toolbar {background:#fff;border-color:#dce5f1;}
+
+#studio {
+  background-color:#e0ebfb;
+  background-image:radial-gradient(ellipse at 3% 18%,rgba(87,200,213,.52),rgba(87,200,213,0) 54%),
+    radial-gradient(ellipse at 92% 4%,rgba(255,185,133,.65),rgba(255,185,133,0) 53%),
+    radial-gradient(ellipse at 72% 100%,rgba(162,144,244,.55),rgba(162,144,244,0) 63%);
+}
+#studio .sidebar, #studio .toolbar, #studio .status {
+  background:rgba(255,255,255,.44);
+  border-color:rgba(255,255,255,.76);
+}
+#studio .meters, #studio button {
+  background:linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.33));
+  border-color:rgba(255,255,255,.82);
+  box-shadow:inset 0 1px rgba(255,255,255,.56),0 3px 9px rgba(43,66,122,.09);
+}
+#studio button:hover {background:rgba(255,255,255,.84);border-color:#83a6d9;}
+#studio button.tab.active, #studio button.selected {
+  background:rgba(199,226,255,.68);border-color:#6497d4;
+}
+#studio .muted, #studio .key {color:#435671;}
+#studio button:focus {border-color:#24589c;}

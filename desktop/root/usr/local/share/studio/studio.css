@@ -82,3 +82,30 @@
 #studio .appname {font-size:13px;}
 #studio.compact .panel button {padding:5px 3px;}
 #studio.compact .meters {padding:8px;}
+
+/* Frosted surfaces over a fixed field of diffuse light. */
+#studio {
+  background-color:#111b32;
+  background-image:radial-gradient(ellipse at 3% 18%,rgba(45,137,163,.55),rgba(45,137,163,0) 54%),
+    radial-gradient(ellipse at 92% 4%,rgba(199,113,89,.52),rgba(199,113,89,0) 53%),
+    radial-gradient(ellipse at 72% 100%,rgba(99,77,177,.55),rgba(99,77,177,0) 63%);
+}
+#studio viewport, #studio scrolledwindow {background-color:transparent;}
+#studio .sidebar, #studio .toolbar, #studio .status {
+  background:rgba(9,19,38,.42);
+  border-color:rgba(218,236,255,.17);
+}
+#studio .meters, #studio button {
+  background:linear-gradient(135deg,rgba(202,226,255,.13),rgba(128,158,204,.055));
+  border-color:rgba(222,238,255,.21);
+  box-shadow:inset 0 1px rgba(255,255,255,.09),0 3px 8px rgba(4,9,28,.14);
+}
+#studio .meters, #studio .hero {border-radius:16px;}
+#studio button:hover {background:rgba(206,230,255,.2);border-color:rgba(255,255,255,.5);}
+#studio button.tab.active, #studio button.selected {
+  background:rgba(255,209,147,.14);border-color:rgba(255,209,147,.6);
+}
+#studio .muted, #studio .key {color:#d0daea;}
+#studio .small {color:#e0e9f7;}
+#studio button.tab {box-shadow:none;}
+#studio button:focus {border-color:#ffe6bb;}
