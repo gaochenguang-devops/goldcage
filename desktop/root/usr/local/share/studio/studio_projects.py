@@ -38,14 +38,21 @@ def git_summary(path):
             return "普通目录 · 未发现 Git 仓库"
         return "无法读取仓库，请在终端运行 git status 查看原因"
 
-    branch, oid = "", ""
+    branch, oid, tracking = "", "", ""
     counts = dict(staged=0, changed=0, untracked=0, conflicts=0)
-    for entry in result.stdout.split(b"\0"):
+    entries = iter(result.stdout.split(b"\0"))
+    for entry in entries:
         if entry.startswith(b"# branch.head "):
             branch = entry[14:].decode("utf-8", "replace")
         elif entry.startswith(b"# branch.oid "):
             oid = entry[13:21].decode("ascii", "replace")
+        elif entry.startswith(b"# branch.ab "):
+            ahead, behind = entry.split()[-2:]
+            tracking = "  ".join(f"{title} {int(n)}" for title, n in
+                                 (("领先", ahead[1:]), ("落后", behind[1:])) if int(n))
         elif entry.startswith((b"1 ", b"2 ")):
+            if entry.startswith(b"2 "):
+                next(entries, None)  # The original path may itself resemble a status record.
             counts["staged"] += entry[2:3] != b"."
             counts["changed"] += entry[3:4] != b"."
         elif entry.startswith(b"? "):
@@ -57,7 +64,8 @@ def git_summary(path):
     parts = [f"{name} {counts[key]}" for key, name in
              (("conflicts", "冲突"), ("staged", "已暂存"), ("changed", "未暂存"),
               ("untracked", "未跟踪")) if counts[key]]
-    return "Git · " + branch + " · " + ("  ".join(parts) or "工作区干净")
+    status = "  ".join(parts) or "工作区干净"
+    return " · ".join(filter(None, ("Git", branch, tracking, status)))
 
 
 def _git(path, *args, timeout=5):

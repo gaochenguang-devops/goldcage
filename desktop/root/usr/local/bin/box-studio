@@ -420,6 +420,8 @@ class Studio(Gtk.ApplicationWindow):
         page.add(line)
         self.favorite = button("收藏", self.toggle_favorite)
         line.add(self.favorite)
+        self.card_strip = row(8, homogeneous=True)
+        page.add(self.card_strip)
         status = styled(row(10), "meters")
         self.git_state = label("", "gold")
         self.git_state.set_ellipsize(Pango.EllipsizeMode.END)
@@ -468,6 +470,39 @@ class Studio(Gtk.ApplicationWindow):
         self.favorites = updated
         self.refresh_paths(path)
 
+    def project_cards(self, path, home):
+        box = self.other_projects if home else self.card_strip
+        for child in box.get_children():
+            child.destroy()
+        candidates = self.recent if home else self.favorites + self.recent
+        paths = [p for p in dict.fromkeys(candidates) if p != path][:2]
+        if not home and path:
+            paths.insert(0, path)
+        summaries = {}
+        for directory in paths:
+            current = directory == path
+            name = Path(directory).name or directory
+            prefix = "★ " if directory in self.favorites else ""
+            content = row(5, vertical=not home)
+            title = label(prefix + name, "small" if home else "appname")
+            title.set_ellipsize(Pango.EllipsizeMode.END)
+            title.set_max_width_chars(14)
+            content.add(title)
+            if not home:
+                location = label(directory, "muted")
+                location.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+                content.add(location)
+            summary = label("正在读取…", "small", 1 if home else 0)
+            summary.set_ellipsize(Pango.EllipsizeMode.END)
+            fill(content, summary)
+            summaries[directory] = summary
+            card = button(content, lambda d=directory: self.paths.set_active_id(d),
+                          "selected" if current else "")
+            card.set_tooltip_text(directory)
+            box.add(card)
+        box.show_all()
+        return summaries
+
     def project_changed(self):
         self.revision += 1
         revision = self.revision
@@ -478,23 +513,19 @@ class Studio(Gtk.ApplicationWindow):
             return
         self.populate_trees([])
         self.project_summary.set_text(path or "选择项目")
-        for child in self.other_projects.get_children():
-            child.destroy()
-        for other in self.recent:
-            if other != path and Path(other).is_dir():
-                caption = label(Path(other).name or other, "small")
-                caption.set_ellipsize(Pango.EllipsizeMode.END)
-                switch = button(caption, lambda p=other: self.paths.set_active_id(p))
-                switch.set_tooltip_text(other)
-                self.other_projects.add(switch)
-                if len(self.other_projects.get_children()) == 2:
-                    break
-        self.other_projects.show_all()
+        cards = self.project_cards(path, self.stack.get_visible_child_name() == "0")
         self.git_state.set_text("正在读取 Git 状态…")
         self.git_state.set_tooltip_text(None)
 
+        def show_card(directory, text):
+            if revision == self.revision and self.get_mapped() and directory in cards:
+                cards[directory].set_text(text)
+                cards[directory].set_tooltip_text(text)
+            return False
+
         def show(text, trees):
             if revision == self.revision and self.get_mapped():
+                show_card(path, text)
                 self.populate_trees(trees)
                 self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else "选择项目")
                 self.project_summary.set_tooltip_text(path)
@@ -510,6 +541,11 @@ class Studio(Gtk.ApplicationWindow):
                 trees = []
                 text += " · 无法读取工作树"
             GLib.idle_add(show, text, trees)
+            for directory in cards:
+                if revision != self.revision:
+                    break
+                if directory != path:
+                    GLib.idle_add(show_card, directory, projects.git_summary(directory))
 
         def start():
             if revision == self.revision:
@@ -856,6 +892,7 @@ class Studio(Gtk.ApplicationWindow):
         self.note("任务失败，可查看日志后重试" if failed else "任务结束，请查看版本及输出", failed)
 
     def page(self, index):
+        self.revision += 1
         self.heading.set_text(shell.PAGES[index][0])
         if index in (0, 4):
             self.refresh_services()
