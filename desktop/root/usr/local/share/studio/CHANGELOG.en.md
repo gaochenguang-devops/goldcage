@@ -1,5 +1,12 @@
 # Release notes
 
+## v2.5.1 · 2026-12-19
+
+### Desktop transparency and language
+- See the desktop and windows behind Studio with XFWM compositing. The maximum setting keeps a small contrast tint. Without compositing, Studio uses an opaque background.
+- Switch between English and Chinese on the toolbar. Studio remembers the language and preserves your page and project.
+- Scrolling on the desktop no longer changes workspaces. Normal icon captions stay distinct from selected icons in both themes.
+
 ## v2.5.0 · 2026-12-19
 
 ### Glass transparency and dashboard layout

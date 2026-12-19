@@ -57,6 +57,12 @@ def write(key, value):
         xfconf("SetProperty", "(ssv)", channel, path, variant(kind, value))
 
 
+DESKTOP_BEHAVIOR = {
+    ("xfwm4", "/general/use_compositing", "bool"): "true",
+    ("xfwm4", "/general/scroll_workspaces", "bool"): "false",
+}
+
+
 def settings(mode):
     swift = mode == "swift"
     dark = mode != "day"
@@ -67,7 +73,7 @@ def settings(mode):
         ("xsettings", "/Xft/Hinting", "int"): "1",
         ("xsettings", "/Xft/HintStyle", "string"): "hintslight",
         ("xsettings", "/Xft/RGBA", "string"): "none",
-        ("xfwm4", "/general/use_compositing", "bool"): "false",
+        **DESKTOP_BEHAVIOR,
         **LIVE_WINDOWS,
     }
     if read((PANEL, "/panels/panel-1/size", "uint")) is not None:
@@ -99,6 +105,13 @@ def apply(action):
         keys = data["keys"]
         changes, files = {}, {}
         if action == "setup":
+            # Upgrade existing Studio profiles once, respecting later manual changes.
+            if data.get("mode") and not data.get("desktop_behavior"):
+                for key, value in DESKTOP_BEHAVIOR.items():
+                    record = keys.get("|".join(key))
+                    if not record or read(key) == record["after"]:
+                        changes[key] = value
+                data["desktop_behavior"] = 1
             # Repair only outline settings previously enabled by Studio.
             for key, value in LIVE_WINDOWS.items():
                 record = keys.get("|".join(key), {})
@@ -167,6 +180,7 @@ def apply(action):
             if not customized:
                 files = native.generated_files(data)
                 data.pop("native_files", None)
+            data.pop("desktop_behavior", None)
             data.pop("mode", None)
             data.pop("performance", None)
             if action == "uninstall":
@@ -176,6 +190,7 @@ def apply(action):
             raise ValueError(action)
 
         if (action == "setup" or action in MODES) and data.get("mode"):
+            data["desktop_behavior"] = 1
             changes.update(native.shortcuts(read))
             changes.update(native.terminal(read, data["mode"], keys))
             if not data.get("native_files"):
@@ -276,3 +291,17 @@ def save_dashboard(data):
     temp = STATE / "dashboard.tmp"
     temp.write_text(json.dumps(data))
     temp.replace(STATE / "dashboard.json")
+
+
+def language():
+    try:
+        return "zh" if (STATE / "language").read_text().strip() == "zh" else "en"
+    except (OSError, UnicodeError):
+        return "en"
+
+
+def save_language(value):
+    STATE.mkdir(parents=True, exist_ok=True)
+    temp = STATE / "language.tmp"
+    temp.write_text(value)
+    temp.replace(STATE / "language")

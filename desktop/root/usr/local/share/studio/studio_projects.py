@@ -1,6 +1,7 @@
 """Local project history and read-only Git summaries for Studio."""
 from pathlib import Path
 import os
+from studio_i18n import tr
 import subprocess
 
 
@@ -21,7 +22,7 @@ def save_paths(file, paths):
 
 def git_summary(path):
     if not path or not Path(path).is_dir():
-        return "Folder unavailable"
+        return tr("Folder unavailable")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
     try:
@@ -30,13 +31,13 @@ def git_summary(path):
              "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal",
              "--ignore-submodules=all"], cwd=path, env=env, capture_output=True, timeout=5)
     except subprocess.TimeoutExpired:
-        return "Git timed out. Refresh to retry."
+        return tr("Git timed out. Refresh to retry.")
     except OSError:
-        return "Cannot run Git. Check installation and permissions."
+        return tr("Cannot run Git. Check installation and permissions.")
     if result.returncode:
         if b"not a git repository" in result.stderr:
-            return "Folder · No Git repository"
-        return "Cannot read repository. Run git status for details."
+            return tr("Folder · No Git repository")
+        return tr("Cannot read repository. Run git status for details.")
 
     branch, oid, tracking = "", "", ""
     counts = dict(staged=0, changed=0, untracked=0, conflicts=0)
@@ -48,7 +49,7 @@ def git_summary(path):
             oid = entry[13:21].decode("ascii", "replace")
         elif entry.startswith(b"# branch.ab "):
             ahead, behind = entry.split()[-2:]
-            tracking = "  ".join(f"{title} {int(n)}" for title, n in
+            tracking = "  ".join(f"{tr(title)} {int(n)}" for title, n in
                                  (("ahead", ahead[1:]), ("behind", behind[1:])) if int(n))
         elif entry.startswith((b"1 ", b"2 ")):
             if entry.startswith(b"2 "):
@@ -60,11 +61,11 @@ def git_summary(path):
         elif entry.startswith(b"u "):
             counts["conflicts"] += 1
     if branch == "(detached)":
-        branch = "Detached HEAD " + oid
-    parts = [f"{name} {counts[key]}" for key, name in
+        branch = tr("Detached HEAD") + " " + oid
+    parts = [f"{tr(name)} {counts[key]}" for key, name in
              (("conflicts", "conflicts"), ("staged", "staged"), ("changed", "modified"),
               ("untracked", "untracked")) if counts[key]]
-    status = "  ".join(parts) or "clean"
+    status = "  ".join(parts) or tr("clean")
     return " · ".join(filter(None, ("Git", branch, tracking, status)))
 
 
@@ -77,9 +78,9 @@ def _git(path, *args, timeout=5):
              "-c", "core.hooksPath=/dev/null", *args], cwd=path, env=env,
             capture_output=True, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
-        raise ValueError("Git timed out. Check git worktree list before retrying.") from None
+        raise ValueError(tr("Git timed out. Check git worktree list before retrying.")) from None
     if result.returncode:
-        raise ValueError(result.stderr.strip()[-300:] or "Git command failed")
+        raise ValueError(result.stderr.strip()[-300:] or tr("Git command failed"))
     return result.stdout
 
 
@@ -91,33 +92,33 @@ def worktrees(path):
             continue
         directory = fields[0][9:]
         branch = next((v[len("branch refs/heads/"):] for v in fields
-                       if v.startswith("branch refs/heads/")), "Detached HEAD")
+                       if v.startswith("branch refs/heads/")), tr("Detached HEAD"))
         result.append((directory, branch))
     return result
 
 
 def add_tree(path, branch, directory):
     if not branch or branch.startswith("-") or branch.startswith("@{"):
-        raise ValueError("Enter a branch name such as feature/demo")
+        raise ValueError(tr("Enter a branch name such as feature/demo"))
     try:
         _git(path, "check-ref-format", "refs/heads/" + branch)
     except ValueError:
-        raise ValueError("Invalid Git branch name") from None
+        raise ValueError(tr("Invalid Git branch name")) from None
     target = Path(directory)
     if not target.is_absolute() or directory.splitlines() != [directory]:
-        raise ValueError("Enter an absolute path without line breaks")
+        raise ValueError(tr("Enter an absolute path without line breaks"))
     if os.path.lexists(target):
-        raise ValueError("Folder already exists. Choose another path.")
+        raise ValueError(tr("Folder already exists. Choose another path."))
     if not target.parent.is_dir():
-        raise ValueError("Choose an existing parent folder.")
+        raise ValueError(tr("Choose an existing parent folder."))
     target = target.resolve()
     if any(Path(root).resolve() in target.parents for root, _ in worktrees(path)):
-        raise ValueError("Choose a location outside the current working tree.")
+        raise ValueError(tr("Choose a location outside the current working tree."))
     if _git(path, "branch", "--list", branch).strip():
-        raise ValueError("Branch exists. Choose another name or switch worktrees.")
+        raise ValueError(tr("Branch exists. Choose another name or switch worktrees."))
     try:
         commit = _git(path, "rev-parse", "--verify", "HEAD^{commit}").strip()
     except ValueError:
-        raise ValueError("Create a commit before adding a worktree.") from None
+        raise ValueError(tr("Create a commit before adding a worktree.")) from None
     _git(path, "worktree", "add", "-b", branch, "--", str(target), commit, timeout=120)
     return str(target)

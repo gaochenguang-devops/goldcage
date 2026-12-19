@@ -12,6 +12,8 @@ import threading
 ASSETS = Path(__file__).resolve().parents[1] / "share/studio"
 sys.path.insert(0, str(ASSETS))
 sys.dont_write_bytecode = True
+import studio_i18n as i18n
+from studio_i18n import tr
 import studio_settings as prefs
 import studio_projects as projects
 import studio_services as services
@@ -43,7 +45,7 @@ def styled(w, classes):
 
 
 def label(text, classes="", x=0):
-    return styled(Gtk.Label(label=text, xalign=x), classes)
+    return styled(Gtk.Label(label=tr(text), xalign=x), classes)
 
 
 def row(space=8, vertical=False, homogeneous=False):
@@ -102,7 +104,7 @@ class Resources:
 
     def disk(self):
         total, used, free = shutil.disk_usage(Path.home())
-        return f"{free / 2**30:.1f} GiB free", used / total
+        return (f"可用 {free / 2**30:.1f} GiB" if i18n.language == "zh" else f"{free / 2**30:.1f} GiB free"), used / total
 
 
 class Studio(Gtk.ApplicationWindow):
@@ -114,10 +116,16 @@ class Studio(Gtk.ApplicationWindow):
         self.theme_css = Gtk.CssProvider()
         self.light = None
         self.layout = prefs.dashboard_settings()
+        self.language = prefs.language()
+        i18n.language = self.language
         self.pending_save = None
         self.connect("destroy", self.flush_layout)
         self.glass_css = Gtk.CssProvider()
         screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.connect("composited-changed", lambda *_: self.render_glass())
         Gtk.StyleContext.add_provider_for_screen(screen, self.theme_css, 800)
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css))
         monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
@@ -131,7 +139,7 @@ class Studio(Gtk.ApplicationWindow):
         Gtk.StyleContext.add_provider_for_screen(screen, self.glass_css, 800)
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.glass_css))
         self.palette = None
-        self.releases = shell.releases(ASSETS / "CHANGELOG.en.md")
+        self.releases = shell.releases(ASSETS / ("CHANGELOG.md" if self.language == "zh" else "CHANGELOG.en.md"))
         body.add(shell.sidebar(self))
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -145,11 +153,13 @@ class Studio(Gtk.ApplicationWindow):
         self.heading = label("", "title")
         fill(toolbar, self.heading)
         toolbar.add(self.search_button)
+        self.language_button = button("中文" if self.language == "en" else "English", self.switch_language)
+        toolbar.add(self.language_button)
         self.theme_switch = button("", self.toggle_theme, "mode-switch")
-        self.theme_switch.set_tooltip_text("Toggle light and dark · Ctrl + D")
+        self.theme_switch.set_tooltip_text(tr("Toggle light and dark") + " · Ctrl + D")
         toolbar.add(self.theme_switch)
         version = self.releases[0][0].split()[0] if self.releases else ""
-        self.notes_button = button(version + " · Release notes", lambda: self.page(5), "tab")
+        self.notes_button = button(version + " · " + tr("Release notes"), lambda: self.page(5), "tab")
         toolbar.add(self.notes_button)
         main.add(toolbar)
         fill(main, self.scroll)
@@ -244,7 +254,7 @@ class Studio(Gtk.ApplicationWindow):
             card.add(num)
             tile = button(card, lambda name=name: self.launch(next(i for i,a in enumerate(APPS) if a[0] == name)), "app")
             tile.number = num
-            tile.set_tooltip_text(name + " · Right-click to pin first and update shortcuts")
+            tile.set_tooltip_text(tr(name) + " · " + tr("Right-click to pin first and update shortcuts"))
             tile.connect("button-press-event", self.move_first, cards)
             cards.add(tile)
         launch.add(cards)
@@ -307,7 +317,7 @@ class Studio(Gtk.ApplicationWindow):
         try:
             self.order_file.parent.mkdir(parents=True, exist_ok=True)
             self.order_file.write_text("\n".join(a[0] for a in APPS))
-            self.note("App order and shortcuts updated")
+            self.note(tr("App order and shortcuts updated"))
         except OSError as exc:
             self.note(str(exc), True)
         return True
@@ -323,28 +333,28 @@ class Studio(Gtk.ApplicationWindow):
         self.glass = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.glass.set_draw_value(False)
         self.glass.set_value(self.layout["transparency"])
-        self.glass.get_accessible().set_name("Glass transparency")
+        self.glass.get_accessible().set_name(tr("Glass transparency"))
         self.glass.connect("value-changed", self.adjust_glass)
         line = row()
         line.add(label("Solid", "small"))
         fill(line, self.glass)
         line.add(label("Clear", "small"))
         box.add(line)
-        self.customize = Gtk.Expander(label="Dashboard layout")
+        self.customize = Gtk.Expander(label=tr("Dashboard layout"))
         box.add(self.customize)
         self.layout_list = row(3, True)
         self.customize.add(self.layout_list)
         self.editors = {}
         for key, name in prefs.SECTIONS.items():
             line = row()
-            check = Gtk.CheckButton(label=name)
+            check = Gtk.CheckButton(label=tr(name))
             check.set_active(key not in self.layout["hidden"])
             check.connect("toggled", self.toggle_section, key)
             fill(line, check)
             up = button("↑", lambda k=key: self.move_section(k, -1))
             down = button("↓", lambda k=key: self.move_section(k, 1))
-            up.set_tooltip_text("Move " + name + " up")
-            down.set_tooltip_text("Move " + name + " down")
+            up.set_tooltip_text(f"上移{tr(name)}" if self.language == "zh" else f"Move {name} up")
+            down.set_tooltip_text(f"下移{tr(name)}" if self.language == "zh" else f"Move {name} down")
             line.add(up)
             line.add(down)
             self.layout_list.add(line)
@@ -417,23 +427,30 @@ class Studio(Gtk.ApplicationWindow):
     def render_glass(self):
         level = self.layout["transparency"]
         self.level_text.set_text(f"{level}%")
-        # The midpoint keeps the original theme. Fade only surfaces, never text.
-        if level == 50:
-            self.glass_css.load_from_data(b"")
-            return
+        # Fade only surfaces, never text.
+        composited = self.is_composited() and self.get_visual() == self.get_screen().get_rgba_visual()
+        self.level_text.set_tooltip_text(None if composited else tr("Desktop compositing is disabled"))
+        # Keep a small contrast veil at the clear end of the slider.
+        opacity = 1 - .85 * level / 100 if composited else 1
         solid = max(0, 1 - level / 50)
         tint = min(1, (100 - level) / 50)
         base = "248,251,255" if self.light else "18,30,49"
         rail = "255,255,255" if self.light else "9,19,38"
         start, end = (("255,255,255", .68), ("255,255,255", .33)) if self.light else (
             ("202,226,255", .13), ("128,158,204", .055))
-        alpha = (.44 if self.light else .42) * tint
+        # Back controls separately so a high-contrast wallpaper cannot hide labels.
+        alpha = max(.62 if self.light else .40, solid)
+        surface = max(.56 if self.light else .32, solid)
+        glow = "white" if self.light else "black"
         css = f"""
+        #studio {{background:rgba({base},{opacity:.4f});}}
+        #studio label {{text-shadow:0 0 3px {glow};}}
+        #studio button.primary label, #studio .hero label, #studio .theme-preview label {{text-shadow:none;}}
         #studio .sidebar, #studio .toolbar, #studio .status {{
-            background:rgba({rail},{solid + (1-solid)*alpha:.4f});
+            background:rgba({rail},{alpha:.4f});
         }}
         #studio .meters, #studio button:not(.tab):not(.selected):not(.primary):not(:hover):not(:active) {{
-            background-color:rgba({base},{solid:.4f});
+            background-color:rgba({base},{surface:.4f});
             background-image:linear-gradient(135deg,rgba({start[0]},{start[1]*tint:.4f}),
                                                      rgba({end[0]},{end[1]*tint:.4f}));
         }}"""
@@ -451,7 +468,7 @@ class Studio(Gtk.ApplicationWindow):
                                    ("swift", "ϟ", "Dark · Compact")]:
             card = styled(row(6, True), "theme-preview " + mode)
             heading = row()
-            fill(heading, label(symbol + "   " + prefs.MODES[mode], "title"))
+            fill(heading, label(symbol + "   " + tr(prefs.MODES[mode]), "title"))
             self.mode_checks[mode] = label("", "small")
             heading.add(self.mode_checks[mode])
             card.add(heading)
@@ -498,9 +515,38 @@ class Studio(Gtk.ApplicationWindow):
             self.refresh_controls()
             self.note({"low":"Eco · Live drag · Samples every 5s", "high":"Fast · Live drag · Samples every 2s",
                        "custom":"Deployment defaults restored", "focus": "Desktop icons toggled", "restore": "Desktop settings restored",
-                       "reload": "Desktop refreshed"}.get(action, "Applied · " + prefs.MODES.get(action, "")))
+                       "reload": "Desktop refreshed"}.get(action, tr("Applied") + " · " + tr(prefs.MODES.get(action, ""))))
         except Exception as exc:
             self.note(str(exc), True)
+
+    def switch_language(self):
+        if self.busy or self.tree_busy:
+            self.note(tr("Wait for the current task to finish"), True)
+            return
+        target = "zh" if self.language == "en" else "en"
+        try:
+            prefs.save_language(target)
+        except OSError as exc:
+            self.note(str(exc), True)
+            return
+        self.flush_layout()
+        selected = self.paths.get_active_id()
+        index = int(self.stack.get_visible_child_name())
+        pos, size = self.get_position(), self.get_size()
+        expanded = self.customize.get_expanded()
+        protocol = self.protocol.get_active_id()
+        replacement = Studio(self.get_application())
+        replacement.resize(*size)
+        replacement.move(*pos)
+        replacement.customize.set_expanded(expanded)
+        replacement.protocol.set_active_id(protocol)
+        replacement.paths.set_active_id(selected)
+        replacement.page(index)
+        if self.is_maximized():
+            replacement.maximize()
+        self.destroy()
+        replacement.present()
+        return replacement
 
     def toggle_theme(self):
         self.change("dusk" if self.light else "day")
@@ -513,17 +559,17 @@ class Studio(Gtk.ApplicationWindow):
             self.theme_css.load_from_path(str(ASSETS / ("studio-day.css" if light else "studio.css")))
             self.light = light
             self.render_glass()
-            self.theme_switch.get_child().set_text("☾  Dark" if light else "☀  Light")
+            self.theme_switch.get_child().set_text(tr("☾  Dark") if light else tr("☀  Light"))
         profile = data.get("performance", "custom")
         self.interval = 5 if profile == "low" else 2
         for key, widget in self.profiles.items():
             ctx = widget.get_style_context()
             (ctx.add_class if key == profile else ctx.remove_class)("selected")
         for name, widget in self.presets.items():
-            self.mode_checks[name].set_text("✓ Active" if name == mode else "")
+            self.mode_checks[name].set_text(tr("✓ Active") if name == mode else "")
             ctx = widget.get_style_context()
             (ctx.add_class if name == mode else ctx.remove_class)("selected")
-        self.focus.set_text("Show icons" if prefs.read(prefs.ICONS) == "0" else "Hide icons")
+        self.focus.set_text(tr("Show icons") if prefs.read(prefs.ICONS) == "0" else tr("Hide icons"))
 
     def projects(self):
         page = row(14, True)
@@ -628,14 +674,14 @@ class Studio(Gtk.ApplicationWindow):
         self.revision += 1
         revision = self.revision
         path = self.paths.get_active_id()
-        self.favorite.get_child().set_text("Unfavorite" if path in self.favorites else "☆ Favorite")
+        self.favorite.get_child().set_text(tr("Unfavorite") if path in self.favorites else tr("☆ Favorite"))
         self.paths.set_tooltip_text(path)
         if self.stack.get_visible_child_name() not in ("0", "2"):
             return
         self.populate_trees([])
-        self.project_summary.set_text(path or "Select project")
+        self.project_summary.set_text(path or tr("Select project"))
         cards = self.project_cards(path, self.stack.get_visible_child_name() == "0")
-        self.git_state.set_text("Reading Git status…")
+        self.git_state.set_text(tr("Reading Git status…"))
         self.git_state.set_tooltip_text(None)
 
         def show_card(directory, text):
@@ -648,7 +694,7 @@ class Studio(Gtk.ApplicationWindow):
             if revision == self.revision and self.get_mapped():
                 show_card(path, text)
                 self.populate_trees(trees)
-                self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else "Select project")
+                self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else tr("Select project"))
                 self.project_summary.set_tooltip_text(path)
                 self.git_state.set_text(text)
                 self.git_state.set_tooltip_text(text)
@@ -692,16 +738,16 @@ class Studio(Gtk.ApplicationWindow):
     def switch_worktree(self):
         target = self.tree_paths.get_active_id()
         if not target or not Path(target).is_dir():
-            return self.note("Worktree unavailable. Refresh to try again.", True)
+            return self.note(tr("Worktree unavailable. Refresh to try again."), True)
         self.remember(target)
 
     def create_worktree(self):
         source = self.paths.get_active_id()
         if not source or self.tree_busy:
             return
-        dialog = Gtk.Dialog(title="New worktree", transient_for=self, modal=True)
+        dialog = Gtk.Dialog(title=tr("New worktree"), transient_for=self, modal=True)
         dialog.set_name("studio")
-        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Create and open", Gtk.ResponseType.OK)
+        dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Create and open"), Gtk.ResponseType.OK)
         box = dialog.get_content_area()
         box.set_border_width(18)
         box.set_spacing(10)
@@ -733,7 +779,7 @@ class Studio(Gtk.ApplicationWindow):
             return
         self.tree_busy = True
         self.new_tree.set_sensitive(False)
-        self.note("Creating worktree…")
+        self.note(tr("Creating worktree…"))
 
         def done(result, error):
             self.tree_busy = False
@@ -758,16 +804,16 @@ class Studio(Gtk.ApplicationWindow):
         threading.Thread(target=create, daemon=True).start()
 
     def choose_project(self):
-        dialog = Gtk.FileChooserDialog(title="Select project", transient_for=self,
+        dialog = Gtk.FileChooserDialog(title=tr("Select project"), transient_for=self,
                                        action=Gtk.FileChooserAction.SELECT_FOLDER)
-        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open", Gtk.ResponseType.OK)
+        dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Open"), Gtk.ResponseType.OK)
         if dialog.run() == Gtk.ResponseType.OK:
             self.remember(dialog.get_filename())
         dialog.destroy()
 
     def remember(self, path):
         if not path or len(path.splitlines()) != 1 or path != path.splitlines()[0]:
-            return self.note("Choose a folder without line breaks", True)
+            return self.note(tr("Choose a folder without line breaks"), True)
         self.recent = list(dict.fromkeys([path] + self.recent))[:10]
         self.refresh_paths(path)
         try:
@@ -778,7 +824,7 @@ class Studio(Gtk.ApplicationWindow):
     def project_action(self, title):
         path = self.paths.get_active_id()
         if not path or not Path(path).is_dir():
-            return self.note("Folder no longer exists", True)
+            return self.note(tr("Folder no longer exists"), True)
         if title == "Copy path":
             Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(path, -1)
             return self.note("Copied · " + path)
@@ -797,7 +843,7 @@ class Studio(Gtk.ApplicationWindow):
             cmd += ["--execute", exe]
         try:
             subprocess.Popen(cmd, cwd=path)
-            self.note(title + " · " + path)
+            self.note(tr(title) + " · " + path)
             self.remember(path)
         except OSError as exc:
             self.note(str(exc), True)
@@ -825,7 +871,7 @@ class Studio(Gtk.ApplicationWindow):
         if not self.refresh_button.get_sensitive():
             return
         self.refresh_button.set_sensitive(False)
-        self.service_count.set_text("Loading…")
+        self.service_count.set_text(tr("Loading…"))
 
         def load():
             try:
@@ -845,19 +891,21 @@ class Studio(Gtk.ApplicationWindow):
         for child in self.quick_services.get_children():
             child.destroy()
         if items is None:
-            self.service_summary.set_text("Failed to load. Refresh to retry.")
-            self.service_count.set_text("Failed to load. Check the ss command.")
+            self.service_summary.set_text(tr("Failed to load. Refresh to retry."))
+            self.service_count.set_text(tr("Failed to load. Check the ss command."))
             return False
-        self.service_count.set_text(f"{len(items)} {'listener' if len(items) == 1 else 'listeners'}" if items else "No TCP listeners")
+        listeners = "个监听地址" if self.language == "zh" else ("listener" if len(items) == 1 else "listeners")
+        self.service_count.set_text(f"{len(items)} {listeners}" if items else tr("No TCP listeners"))
         ports = sorted({s.port for s in items})
         summary = "  ".join(f":{port}" for port in ports[:5])
-        self.service_summary.set_text(f"{len(ports)} {'port' if len(ports) == 1 else 'ports'}    {summary}" if ports else "No TCP listeners")
+        unit = "个端口" if self.language == "zh" else ("port" if len(ports) == 1 else "ports")
+        self.service_summary.set_text(f"{len(ports)} {unit}    {summary}" if ports else tr("No TCP listeners"))
         shown = set()
         for item in items:
             url = item.preview_url(self.protocol.get_active_text().lower())
             if url and item.port not in shown and item.port not in (3000, 3001) and len(shown) < 3:
                 shown.add(item.port)
-                title = label(f":{item.port}    {item.process}    ↗", "small")
+                title = label(f":{item.port}    {tr(item.process)}    ↗", "small")
                 title.set_ellipsize(Pango.EllipsizeMode.END)
                 preview = button(title, lambda s=item: self.open_service(s, "Preview"))
                 preview.set_tooltip_text(url)
@@ -870,13 +918,13 @@ class Studio(Gtk.ApplicationWindow):
             fill(line, address)
             process = label(item.process, "small")
             process.set_ellipsize(Pango.EllipsizeMode.END)
-            process.set_tooltip_text(item.process)
+            process.set_tooltip_text(tr(item.process))
             fill(line, process)
             for action in ("Copy URL", "Preview"):
                 control = button(action, lambda s=item, a=action: self.open_service(s, a))
                 if not item.preview_url("http"):
                     control.set_sensitive(False)
-                    control.set_tooltip_text("Only loopback and wildcard listeners are supported")
+                    control.set_tooltip_text(tr("Only loopback and wildcard listeners are supported"))
                 line.add(control)
             self.service_rows.add(line)
         self.quick_services.show_all()
@@ -919,7 +967,7 @@ class Studio(Gtk.ApplicationWindow):
         scroll = styled(Gtk.ScrolledWindow(), "console")
         scroll.set_min_content_height(148)
         self.output = label(self.logfile.read_text(errors="replace")[-2500:] if self.logfile.exists()
-                            else "Checks cover Codex and VS Code. Claude and browser updates run together.")
+                            else tr("Checks cover Codex and VS Code. Claude and browser updates run together."))
         self.output.set_selectable(True)
         self.output.set_line_wrap(True)
         self.output.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -932,7 +980,7 @@ class Studio(Gtk.ApplicationWindow):
 
     def guard_update(self, *_):
         if self.busy or self.tree_busy:
-            self.note("Task running. Minimize Studio to keep it running.", True)
+            self.note(tr("Task running. Minimize Studio to keep it running."), True)
         return self.busy or self.tree_busy
 
     def run_job(self, key):
@@ -942,8 +990,8 @@ class Studio(Gtk.ApplicationWindow):
             target = {"undo-codex":"Roll back Codex", "undo-vscode":"Roll back VS Code", "suite":"Claude, Claude Code and browser", "all":"all tools",
                       "codex":"Codex", "vscode":"VS Code"}[key]
             dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-                        buttons=Gtk.ButtonsType.OK_CANCEL, text="Continue with: " + target + "?")
-            dialog.format_secondary_text("Save your work and close affected apps. Reopen them after the update.")
+                        buttons=Gtk.ButtonsType.OK_CANCEL, text=tr("Continue with: ") + tr(target) + tr("?"))
+            dialog.format_secondary_text(tr("Save your work and close affected apps. Reopen them after the update."))
             ok = dialog.run() == Gtk.ResponseType.OK
             dialog.destroy()
             if not ok:
@@ -951,7 +999,7 @@ class Studio(Gtk.ApplicationWindow):
         self.busy = True
         for b in self.jobs:
             b.set_sensitive(False)
-        self.note("Reading versions…" if key == "versions" else "Running task…")
+        self.note(tr("Reading versions…") if key == "versions" else tr("Running task…"))
         GLib.timeout_add(140, self.pulse)
         threading.Thread(target=self.worker, args=(key,), daemon=True).start()
 
@@ -1010,11 +1058,11 @@ class Studio(Gtk.ApplicationWindow):
         self.busy = False
         for b in self.jobs:
             b.set_sensitive(True)
-        self.note("Task failed. Check the log and try again." if failed else "Task complete. Review versions and output.", failed)
+        self.note(tr("Task failed. Check the log and try again.") if failed else tr("Task complete. Review versions and output."), failed)
 
     def page(self, index):
         self.revision += 1
-        self.heading.set_text(shell.PAGES[index][0])
+        self.heading.set_text(tr(shell.PAGES[index][0]))
         workspace = index == 0 and "workspace" not in self.layout["hidden"]
         if workspace or index == 4:
             self.refresh_services()
@@ -1032,6 +1080,7 @@ class Studio(Gtk.ApplicationWindow):
         self.scroll.get_vadjustment().set_value(0)
 
     def note(self, text, error=False):
+        text = tr(text)
         self.message.set_text(text)
         self.message.set_tooltip_text(text)
         ctx = self.message.get_style_context()
@@ -1085,15 +1134,15 @@ class Studio(Gtk.ApplicationWindow):
             self.note(str(exc), True)
 
     def search(self):
-        commands = [(f"Page    {name}", keywords, lambda i=i: self.page(i))
+        commands = [(f"{tr('Page')}    {tr(name)}", keywords + " " + name, lambda i=i: self.page(i))
                     for i, (name, _, keywords) in enumerate(shell.PAGES)]
-        commands += [(f"Theme    {prefs.MODES[m]}", m, lambda key=m: self.change(key))
+        commands += [(f"{tr('Theme')}    {tr(prefs.MODES[m])}", m, lambda key=m: self.change(key))
                      for m in ("day", "dusk", "swift")]
-        commands += [(f"Launch    {name}", desc, lambda i=i: self.launch(i))
+        commands += [(f"{tr('Launch')}    {tr(name)}", desc, lambda i=i: self.launch(i))
                      for i, (name, desc, _, _) in enumerate(APPS)]
-        commands += [(f"Folder    {title}", str(path), lambda p=path: self.open_dir(p))
+        commands += [(f"{tr('Folder')}    {tr(title)}", str(path), lambda p=path: self.open_dir(p))
                      for title, path in FOLDERS]
-        commands += [(f"Projects    {path}", "", lambda p=path: self.select_project(p))
+        commands += [(f"{tr('Projects')}    {path}", "", lambda p=path: self.select_project(p))
                      for path in dict.fromkeys(self.favorites + self.recent)]
         self.palette = shell.Palette(self, commands)
 
@@ -1127,8 +1176,10 @@ class Studio(Gtk.ApplicationWindow):
             return True
         now = datetime.now()
         greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 18 else "Good evening"
-        self.clock.set_text(greeting + ", developer")
-        self.date.set_text(now.astimezone().strftime("%A, %B %d    |    %H:%M  %Z"))
+        self.clock.set_text(tr(greeting) + tr(", developer"))
+        date = (f"{now.month}月{now.day}日 星期{'一二三四五六日'[now.weekday()]}"
+                if self.language == "zh" else now.strftime("%A, %B %d"))
+        self.date.set_text(date + now.astimezone().strftime("    |    %H:%M  %Z"))
         root = self.get_screen().get_root_window().get_geometry()
         scale = self.get_scale_factor()
         self.display_info.set_text(f"{root.width*scale} × {root.height*scale}    /    {scale}×")
@@ -1139,7 +1190,7 @@ class Studio(Gtk.ApplicationWindow):
                 text, fraction = metric()
             except (ValueError, IndexError, KeyError, OSError, ZeroDivisionError):
                 text, fraction = "Unavailable", None
-            label_.set_text(text)
+            label_.set_text(tr(text))
             trend.sample(fraction)
         return True
 

@@ -1,5 +1,6 @@
 """Navigation, overview and keyboard command palette for GoldCage Studio."""
 from pathlib import Path
+from studio_i18n import tr
 from gi.repository import Gdk, GdkPixbuf, GLib, GObject, Gtk, Pango
 
 PAGES = (
@@ -46,14 +47,14 @@ def sidebar(window):
     def item(name, symbol, callback, style="tab"):
         line = Gtk.Box(spacing=12)
         line.add(glyph(symbol))
-        caption = text(name)
+        caption = text(tr(name))
         captions.append(caption)
         line.add(caption)
         control = Gtk.Button()
         control.add(line)
         control.get_style_context().add_class(style)
-        control.set_tooltip_text(name)
-        control.get_accessible().set_name(name)
+        control.set_tooltip_text(tr(name))
+        control.get_accessible().set_name(tr(name))
         control.connect("clicked", lambda _: callback())
         return control
 
@@ -71,7 +72,7 @@ def sidebar(window):
     captions.append(version)
     bar.add(version)
     window.search_button = item("Search   Ctrl K", "search", window.search, "search")
-    section = text("WORKSPACE", "edition")
+    section = text(tr("WORKSPACE"), "edition")
     captions.append(section)
     bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
@@ -124,7 +125,7 @@ class Trend(Gtk.Image):
 
 class Palette(Gtk.Window):
     def __init__(self, owner, commands):
-        super().__init__(title="Command palette", transient_for=owner, modal=True, destroy_with_parent=True)
+        super().__init__(title=tr("Command palette"), transient_for=owner, modal=True, destroy_with_parent=True)
         self.set_name("studio")
         self.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
         self.set_default_size(min(480, owner.get_size().width - 32),
@@ -132,14 +133,14 @@ class Palette(Gtk.Window):
         self.set_border_width(14)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add(box)
-        self.query = Gtk.Entry(placeholder_text="Search pages, apps, projects or folders")
+        self.query = Gtk.Entry(placeholder_text=tr("Search pages, apps, projects or folders"))
         box.add(self.query)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box.pack_start(scroll, True, True, 0)
         self.results = Gtk.ListBox()
         self.results.set_activate_on_single_click(True)
-        self.results.set_placeholder(text("No results. Try Git or Terminal.", "muted"))
+        self.results.set_placeholder(text(tr("No results. Try Git or Terminal."), "muted"))
         scroll.add(self.results)
         self.commands = commands
         self.query.connect("changed", self.filter)
@@ -159,7 +160,7 @@ class Palette(Gtk.Window):
                 continue
             row = Gtk.ListBoxRow()
             row.action = action
-            caption = text(name)
+            caption = text(tr(name))
             caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
             row.add(caption)
             self.results.add(row)
@@ -207,12 +208,12 @@ def releases(file):
 
 def changelog(entries):
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    page.add(text("Release notes", "title"))
-    page.add(text("Included with this desktop · Available offline" if entries else "Release notes not found", "muted"))
+    page.add(text(tr("Release notes"), "title"))
+    page.add(text(tr("Included with this desktop · Available offline") if entries else tr("Release notes not found"), "muted"))
     for index, (title, lines) in enumerate(entries):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         card.get_style_context().add_class("meters")
-        heading = text(title + ("    Current version" if index == 0 else ""), "gold")
+        heading = text(title + ("    " + tr("Current version") if index == 0 else ""), "gold")
         card.add(heading)
         for line in lines:
             item = text(line[4:], "appname") if line.startswith("### ") else text(
@@ -234,7 +235,7 @@ class Choice(Gtk.Button):
         super().__init__()
         self.active = None
         self.options = []
-        self.caption = text("Select")
+        self.caption = text(tr("Select"))
         if not compact:
             self.caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         line = Gtk.Box(spacing=8)
