@@ -42,7 +42,7 @@ def parse(output, version):
             continue
         owners = re.findall(r'"([^"]+)",pid=(\d+)', fields[5] if len(fields) > 5 else "")
         process = ", ".join(dict.fromkeys(f"{name} ({pid})" for name, pid in owners))
-        yield Listener(str(address), number, process or "进程不可见")
+        yield Listener(str(address), number, process or "Unknown process")
 
 
 def listeners():

@@ -47,15 +47,15 @@ echo "PASS resize; AFTER same desktop PID $desk"
 xrandr --output screen --mode 1440x900
 sleep 1
 xdotool key ctrl+alt+g
-id=$(timeout 6 xdotool search --sync --onlyvisible --name '金丝笼 · 工作台' |head -1)
+id=$(timeout 6 xdotool search --sync --onlyvisible --name 'GoldCage Studio' |head -1)
 echo "PASS Ctrl+Alt+G window $id"
 gio launch "$HOME/Desktop/goldcage-studio.desktop"
 sleep .7
-[[ $(xdotool search --onlyvisible --name '金丝笼 · 工作台' |wc -l) == 1 ]]
+[[ $(xdotool search --onlyvisible --name 'GoldCage Studio' |wc -l) == 1 ]]
 echo "PASS gio single instance"
 xdotool windowactivate --sync "$id" key ctrl+k
 sleep .4
-palette=$(timeout 5 xdotool search --sync --onlyvisible --name "搜索命令" | head -1)
+palette=$(timeout 5 xdotool search --sync --onlyvisible --name "Command palette" | head -1)
 xdotool windowactivate --sync "$palette"
 xdotool key Escape
 sleep .3
@@ -75,7 +75,7 @@ echo "PASS key 5 Codex launcher probe in /workspace/code"
 xdotool windowactivate --sync "$id"
 xdotool key ctrl+k
 sleep .4
-palette=$(timeout 5 xdotool search --sync --onlyvisible --name "搜索命令" | head -1)
+palette=$(timeout 5 xdotool search --sync --onlyvisible --name "Command palette" | head -1)
 xdotool windowactivate --sync "$palette"
 xdotool type --delay 40 "$HOME"
 xdotool key Return
@@ -83,6 +83,6 @@ timeout 5 xdotool search --sync --onlyvisible --class 'Thunar' |head -1
 echo "PASS open home directory"
 xdotool windowactivate --sync "$id" key Escape
 sleep .5
-if xdotool search --onlyvisible --name '金丝笼 · 工作台'; then exit 1; fi
+if xdotool search --onlyvisible --name 'GoldCage Studio'; then exit 1; fi
 kill "$watcher" "$desk" "$wm"
 echo "PASS Esc closes Studio"

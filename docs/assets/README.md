@@ -22,6 +22,6 @@
 
 `release-notes.png` 为 v2.1.0 工作台「更新记录」页面的隔离测试截图。
 
-`studio-day.png` 与 `studio-dusk.png` 来自 v2.4.1 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。
+`studio-day.png` 与 `studio-dusk.png` 来自 v2.4.2 隔离测试桌面，展示相同首页在白天和夜晚模式下的配色。
 
-`studio-projects.png` 是 v2.4.1 隔离测试环境中的项目页，使用临时 Git 仓库。
+`studio-projects.png` 是 v2.4.2 隔离测试环境中的项目页，使用临时 Git 仓库。

@@ -21,7 +21,7 @@ def wait():
         assert time.monotonic() < deadline
         Gtk.main_iteration_do(False)
         time.sleep(.01)
-    assert "失败" not in window.service_count.get_text()
+    assert "Failed" not in window.service_count.get_text()
 
 
 samples = """LISTEN 0 16 *:8443 *:* users:(("node",pid=23,fd=4))
@@ -61,6 +61,6 @@ with patch.object(services, "listeners", side_effect=OSError):
     window.refresh_button.clicked()
     while not window.refresh_button.get_sensitive():
         Gtk.main_iteration_do(True)
-    assert "失败" in window.service_count.get_text()
+    assert "Failed" in window.service_count.get_text()
 window.destroy()
 print("PASS Studio TCP listeners, process, URL policy, clipboard, preview, refresh and error")

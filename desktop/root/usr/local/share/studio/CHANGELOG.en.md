@@ -1,0 +1,52 @@
+# Release notes
+
+## v2.4.2 · 2026-12-19
+
+### English interface and refreshed icons
+- Studio now uses English throughout the dashboard, settings, projects, services, updates and release notes.
+- Navigation and folder shortcuts use distinct symbolic icons. App icons are larger and easier to spot.
+- Removed the bandwidth display and its network sampling. CPU, memory and storage trends remain available.
+
+## v2.4.1 · 2026-12-19
+
+### Frosted glass
+- Both themes use translucent surfaces and soft lighting without capturing other windows. Press Ctrl + D to switch themes.
+
+## v2.4.0 · 2026-12-19
+
+### Projects and Git status
+- Switch between the current project and two favorites or recent folders. Hover for full paths.
+- View local upstream differences without fetching. Remove stale favorites and switch between worktrees.
+- Fixed incorrect status counts for renamed files.
+
+## v2.3.0 · 2026-12-18
+
+### Studio 3.5
+- Open search, theme controls and release notes from the toolbar.
+- View up to 48 resource samples, launch tools in recent projects and preview up to three local ports.
+
+## v2.2.0 · 2026-12-18
+
+### Light and dark themes
+- Switch themes with Ctrl + D. Studio remembers your choice and preserves custom terminal colors.
+
+## v2.1.1 · 2026-12-18
+
+### Dropdown fix
+- Project, worktree and protocol menus stay open after a click. Press Escape to cancel.
+
+## v2.1.0 · 2026-12-18
+
+### Release notes and worktrees
+- Read release notes offline with Ctrl + 6.
+- Create and switch Git worktrees while keeping local changes in the original folder.
+
+## v2.0.0 · 2026-12-18
+
+### Studio 3.0
+- Added sidebar navigation, project and service summaries, and command search with Ctrl + K.
+
+## v1.1.0 · 2026-12-18
+
+### Desktop and developer tools
+- Added desktop connectivity checks, a native launcher and isolated development previews.

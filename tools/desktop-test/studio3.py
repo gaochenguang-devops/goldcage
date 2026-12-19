@@ -27,6 +27,12 @@ assert window.get_size()[0] <= area.width and window.get_size()[1] <= area.heigh
 assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
 assert window.stack.get_visible_child_name() == "0"
 assert window.project_summary.get_text()
+assert window.get_title() == "GoldCage Studio"
+assert window.heading.get_text() == "Dashboard"
+assert not hasattr(window, "net") and not hasattr(window, "traffic")
+assert all(tab.get_child().get_children()[0].get_pixbuf() for tab in window.tabs)
+assert not any("\u4e00" <= ch <= "\u9fff" for ch in str(window.releases))
+print("PASS English Studio, offline notes, navigation icons and no bandwidth sampling")
 assert window.project_summary.is_ancestor(window.stack.get_visible_child())
 assert window.quick_services.is_ancestor(window.stack.get_visible_child())
 trend = window.meters[0][2]
@@ -52,7 +58,7 @@ window.notes_button.clicked()
 tick()
 assert window.stack.get_visible_child_name() == "5"
 assert len(window.releases) >= 3
-assert "当前版本" in window.stack.get_visible_child().get_children()[2].get_children()[0].get_text()
+assert "Current version" in window.stack.get_visible_child().get_children()[2].get_children()[0].get_text()
 assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
 window.tabs[0].clicked()
 window.tabs[5].clicked()
@@ -61,7 +67,7 @@ print("PASS offline release notes, history and both entry points")
 window.search_button.clicked()
 tick()
 palette = window.palette
-palette.query.set_text("项目")
+palette.query.set_text("Projects")
 palette.query.emit("activate")
 tick()
 assert window.stack.get_visible_child_name() == "2"

@@ -1,18 +1,34 @@
 """Navigation, overview and keyboard command palette for GoldCage Studio."""
+from pathlib import Path
 from gi.repository import Gdk, GdkPixbuf, GLib, GObject, Gtk, Pango
 
 PAGES = (
-    ("工作台", "go-home-symbolic", "home dashboard"),
-    ("桌面设置", "document-properties-symbolic", "settings theme"),
-    ("项目", "folder-symbolic", "projects git worktree 工作树"),
-    ("更新中心", "view-refresh-symbolic", "updates"),
-    ("本地服务", "network-server-symbolic", "ports services tcp"),
-    ("更新记录", "text-x-generic-symbolic", "changelog releases 新功能 版本历史"),
+    ("Dashboard", "dashboard", "home dashboard"),
+    ("Settings", "settings", "settings theme"),
+    ("Projects", "projects", "projects git worktree"),
+    ("Updates", "updates", "updates"),
+    ("Local services", "services", "ports services tcp"),
+    ("Release notes", "history", "changelog releases history"),
 )
 
 
 def glyph(name):
-    return Gtk.Image.new_from_icon_name(name, Gtk.IconSize.BUTTON)
+    image = Gtk.Image()
+    path = Path(__file__).with_name("glyphs") / (name + ".png")
+    mask = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 21, 21, True)
+
+    def tint(widget):
+        color = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        rgb = bytes(round(v * 255) for v in (color.red, color.green, color.blue))
+        pixels = bytearray(rgb + b"\0") * (mask.get_width() * mask.get_height())
+        pixels[3::4] = mask.get_pixels()[3::4]
+        widget.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_bytes(
+            GLib.Bytes.new(bytes(pixels)), GdkPixbuf.Colorspace.RGB, True, 8,
+            mask.get_width(), mask.get_height(), mask.get_rowstride()))
+
+    image.connect("style-updated", tint)
+    tint(image)
+    return image
 
 
 def text(value, style=""):
@@ -54,8 +70,8 @@ def sidebar(window):
     version = text("STUDIO  3.5", "edition")
     captions.append(version)
     bar.add(version)
-    window.search_button = item("搜索   Ctrl K", "edit-find-symbolic", window.search, "search")
-    section = text("工作空间", "edition")
+    window.search_button = item("Search   Ctrl K", "search", window.search, "search")
+    section = text("WORKSPACE", "edition")
     captions.append(section)
     bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
@@ -108,7 +124,7 @@ class Trend(Gtk.Image):
 
 class Palette(Gtk.Window):
     def __init__(self, owner, commands):
-        super().__init__(title="搜索命令", transient_for=owner, modal=True, destroy_with_parent=True)
+        super().__init__(title="Command palette", transient_for=owner, modal=True, destroy_with_parent=True)
         self.set_name("studio")
         self.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
         self.set_default_size(min(480, owner.get_size().width - 32),
@@ -116,14 +132,14 @@ class Palette(Gtk.Window):
         self.set_border_width(14)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add(box)
-        self.query = Gtk.Entry(placeholder_text="搜索页面、应用、项目或目录")
+        self.query = Gtk.Entry(placeholder_text="Search pages, apps, projects or folders")
         box.add(self.query)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box.pack_start(scroll, True, True, 0)
         self.results = Gtk.ListBox()
         self.results.set_activate_on_single_click(True)
-        self.results.set_placeholder(text("没有匹配项，试试 Git 或终端", "muted"))
+        self.results.set_placeholder(text("No results. Try Git or Terminal.", "muted"))
         scroll.add(self.results)
         self.commands = commands
         self.query.connect("changed", self.filter)
@@ -191,12 +207,12 @@ def releases(file):
 
 def changelog(entries):
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    page.add(text("更新记录", "title"))
-    page.add(text("随当前桌面镜像提供 · 离线可读" if entries else "未找到更新记录", "muted"))
+    page.add(text("Release notes", "title"))
+    page.add(text("Included with this desktop · Available offline" if entries else "Release notes not found", "muted"))
     for index, (title, lines) in enumerate(entries):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         card.get_style_context().add_class("meters")
-        heading = text(title + ("    当前版本" if index == 0 else ""), "gold")
+        heading = text(title + ("    Current version" if index == 0 else ""), "gold")
         card.add(heading)
         for line in lines:
             item = text(line[4:], "appname") if line.startswith("### ") else text(
@@ -218,12 +234,12 @@ class Choice(Gtk.Button):
         super().__init__()
         self.active = None
         self.options = []
-        self.caption = text("请选择")
+        self.caption = text("Select")
         if not compact:
             self.caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         line = Gtk.Box(spacing=8)
         line.pack_start(self.caption, True, True, 0)
-        line.add(glyph("pan-down-symbolic"))
+        line.add(glyph("expand"))
         self.add(line)
         self.popup = Gtk.Popover.new(self)
         self.popup.set_position(Gtk.PositionType.BOTTOM)

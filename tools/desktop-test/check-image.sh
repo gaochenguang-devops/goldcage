@@ -3,6 +3,9 @@
 set -eu
 cd "$(dirname "$0")/../.."
 cmp CHANGELOG.md desktop/root/usr/local/share/studio/CHANGELOG.md || { echo "请同步工作台 CHANGELOG.md" >&2; exit 1; }
+for release in $(grep '^## v' CHANGELOG.md | cut -d' ' -f2); do
+    grep -Fq "## $release " desktop/root/usr/local/share/studio/CHANGELOG.en.md || exit 1
+done
 docker build -t goldcage-fastbuild-dev:check ./desktop
 # Anonymous volumes are removed with this container. Match Compose PUID/PGID.
 docker run --rm --network none --memory 128m --user 1000:1000 \

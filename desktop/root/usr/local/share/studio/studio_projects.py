@@ -21,7 +21,7 @@ def save_paths(file, paths):
 
 def git_summary(path):
     if not path or not Path(path).is_dir():
-        return "目录暂不可用"
+        return "Folder unavailable"
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
     try:
@@ -30,13 +30,13 @@ def git_summary(path):
              "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal",
              "--ignore-submodules=all"], cwd=path, env=env, capture_output=True, timeout=5)
     except subprocess.TimeoutExpired:
-        return "Git 查询超时，请稍后刷新"
+        return "Git timed out. Refresh to retry."
     except OSError:
-        return "无法运行 Git，请检查安装和目录权限"
+        return "Cannot run Git. Check installation and permissions."
     if result.returncode:
         if b"not a git repository" in result.stderr:
-            return "普通目录 · 未发现 Git 仓库"
-        return "无法读取仓库，请在终端运行 git status 查看原因"
+            return "Folder · No Git repository"
+        return "Cannot read repository. Run git status for details."
 
     branch, oid, tracking = "", "", ""
     counts = dict(staged=0, changed=0, untracked=0, conflicts=0)
@@ -49,7 +49,7 @@ def git_summary(path):
         elif entry.startswith(b"# branch.ab "):
             ahead, behind = entry.split()[-2:]
             tracking = "  ".join(f"{title} {int(n)}" for title, n in
-                                 (("领先", ahead[1:]), ("落后", behind[1:])) if int(n))
+                                 (("ahead", ahead[1:]), ("behind", behind[1:])) if int(n))
         elif entry.startswith((b"1 ", b"2 ")):
             if entry.startswith(b"2 "):
                 next(entries, None)  # The original path may itself resemble a status record.
@@ -60,11 +60,11 @@ def git_summary(path):
         elif entry.startswith(b"u "):
             counts["conflicts"] += 1
     if branch == "(detached)":
-        branch = "分离 HEAD " + oid
+        branch = "Detached HEAD " + oid
     parts = [f"{name} {counts[key]}" for key, name in
-             (("conflicts", "冲突"), ("staged", "已暂存"), ("changed", "未暂存"),
-              ("untracked", "未跟踪")) if counts[key]]
-    status = "  ".join(parts) or "工作区干净"
+             (("conflicts", "conflicts"), ("staged", "staged"), ("changed", "modified"),
+              ("untracked", "untracked")) if counts[key]]
+    status = "  ".join(parts) or "clean"
     return " · ".join(filter(None, ("Git", branch, tracking, status)))
 
 
@@ -77,9 +77,9 @@ def _git(path, *args, timeout=5):
              "-c", "core.hooksPath=/dev/null", *args], cwd=path, env=env,
             capture_output=True, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
-        raise ValueError("Git 操作超时，请检查 git worktree list 后再试") from None
+        raise ValueError("Git timed out. Check git worktree list before retrying.") from None
     if result.returncode:
-        raise ValueError(result.stderr.strip()[-300:] or "Git 命令未完成")
+        raise ValueError(result.stderr.strip()[-300:] or "Git command failed")
     return result.stdout
 
 
@@ -91,33 +91,33 @@ def worktrees(path):
             continue
         directory = fields[0][9:]
         branch = next((v[len("branch refs/heads/"):] for v in fields
-                       if v.startswith("branch refs/heads/")), "分离 HEAD")
+                       if v.startswith("branch refs/heads/")), "Detached HEAD")
         result.append((directory, branch))
     return result
 
 
 def add_tree(path, branch, directory):
     if not branch or branch.startswith("-") or branch.startswith("@{"):
-        raise ValueError("请输入新分支名，例如 feature/demo")
+        raise ValueError("Enter a branch name such as feature/demo")
     try:
         _git(path, "check-ref-format", "refs/heads/" + branch)
     except ValueError:
-        raise ValueError("分支名不符合 Git 规则") from None
+        raise ValueError("Invalid Git branch name") from None
     target = Path(directory)
     if not target.is_absolute() or directory.splitlines() != [directory]:
-        raise ValueError("请输入不含换行的绝对路径")
+        raise ValueError("Enter an absolute path without line breaks")
     if os.path.lexists(target):
-        raise ValueError("目录已存在，请换一个新路径")
+        raise ValueError("Folder already exists. Choose another path.")
     if not target.parent.is_dir():
-        raise ValueError("请先选择已存在的父目录")
+        raise ValueError("Choose an existing parent folder.")
     target = target.resolve()
     if any(Path(root).resolve() in target.parents for root, _ in worktrees(path)):
-        raise ValueError("请选择当前仓库工作目录以外的位置")
+        raise ValueError("Choose a location outside the current working tree.")
     if _git(path, "branch", "--list", branch).strip():
-        raise ValueError("分支已存在，请选择其他名称或切换已有工作树")
+        raise ValueError("Branch exists. Choose another name or switch worktrees.")
     try:
         commit = _git(path, "rev-parse", "--verify", "HEAD^{commit}").strip()
     except ValueError:
-        raise ValueError("当前仓库还没有可用提交，请先提交一次") from None
+        raise ValueError("Create a commit before adding a worktree.") from None
     _git(path, "worktree", "add", "-b", branch, "--", str(target), commit, timeout=120)
     return str(target)

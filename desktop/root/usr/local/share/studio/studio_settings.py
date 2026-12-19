@@ -11,7 +11,7 @@ PANEL = "xfce4-panel"
 HOTKEY = ("xfce4-keyboard-shortcuts", "/commands/custom/<Primary><Alt>g", "string")
 ICONS = ("xfce4-desktop", "/desktop-icons/style", "int")
 STUDIO = "/usr/local/bin/box-studio"
-MODES = {"dusk": "夜晚", "day": "白天", "swift": "轻量"}
+MODES = {"dusk": "Dark", "day": "Light", "swift": "Compact"}
 
 
 # With compositing off, XFWM outline operations grab X11 and can block

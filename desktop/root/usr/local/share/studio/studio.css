@@ -17,7 +17,7 @@
 #studio .active label {color:#ffdb9f;}
 #studio .clock {font-size:48px;font-weight:300;letter-spacing:-1px;color:#fff3e3;}
 #studio .date {font-size:13px;color:#f2ccba;}
-#studio .key {font-size:11px;font-weight:600;color:#baaebe;border:1px solid #514857;border-radius:5px;padding:1px 6px;}
+#studio .key {font-size:11px;font-weight:600;color:#baaebe;border:1px solid #514857;border-radius:5px;padding:1px 3px;}
 #studio button.app {padding:12px 7px;}
 #studio .appname {font-size:15px; font-weight:700;}
 #studio .meters {border:1px solid #28394e; border-radius:11px; background:#152031;padding:14px 17px;}
@@ -79,7 +79,7 @@
 #studio .meters {padding:10px 14px;}
 #studio .panel button {padding:5px 6px;}
 #studio .panel button label {font-size:12px;}
-#studio .appname {font-size:13px;}
+#studio .appname {font-size:12px;}
 #studio.compact .panel button {padding:5px 3px;}
 #studio.compact .meters {padding:8px;}
 
@@ -109,3 +109,6 @@
 #studio .small {color:#e0e9f7;}
 #studio button.tab {box-shadow:none;}
 #studio button:focus {border-color:#ffe6bb;}
+#studio button.app {padding:12px 6px;}
+#studio.compact button.app {padding:9px 3px;}
+#studio.compact .toolbar button {padding:6px 8px;}
