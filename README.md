@@ -58,6 +58,12 @@
 
 ## 原生桌面
 
+### v2.14.0 · Git 管理中心
+
+按 `Ctrl + 2` 选项目，再按 `Ctrl + G`。可以克隆仓库、对比文件、按文件暂存、提交、查看历史、储藏改动和同步 origin。提交前核对全部暂存文件，推送前核对远程地址与分支。[使用步骤和限制](docs/studio.md#git-管理中心)
+
+![Git 管理中心](docs/assets/git-center.png)
+
 ### v2.13.1 · 壁纸兼容修复
 
 旧版桌面保存在 `/config/Pictures/moonlit-goldcage.png` 的内置壁纸副本现在可随日夜模式切换，个人壁纸仍会保留。

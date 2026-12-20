@@ -20,6 +20,7 @@ import studio_monitor as monitor
 import studio_toolchains as chains
 import studio_sdk as sdk
 import studio_projects as projects
+import studio_git
 import studio_services as services
 
 if len(sys.argv) == 2 and sys.argv[1] in ("--setup", "--restore", "--uninstall"):
@@ -572,6 +573,7 @@ class Studio(Gtk.ApplicationWindow):
         self.git_state = label("", "gold")
         self.git_state.set_ellipsize(Pango.EllipsizeMode.END)
         fill(status, self.git_state)
+        status.add(button("Git Center", self.git_center, "primary"))
         status.add(button("Refresh", self.project_changed))
         page.add(status)
         self.tree_busy = False
@@ -659,6 +661,10 @@ class Studio(Gtk.ApplicationWindow):
             box.add(card)
         box.show_all()
         return summaries
+
+    def git_center(self):
+        if not self.tree_busy:
+            studio_git.open_center(self)
 
     def project_changed(self):
         self.revision += 1
@@ -1559,6 +1565,7 @@ class Studio(Gtk.ApplicationWindow):
     def search(self):
         commands = [(f"{tr('Page')}    {tr(name)}", keywords + " " + name, lambda i=i: self.page(i))
                     for i, (name, _, keywords) in enumerate(shell.PAGES)]
+        commands.append((tr("Git Center"), "git clone commit push pull stash", self.git_center))
         commands += [(f"{tr('Theme')}    {tr(prefs.MODES[m])}", m, lambda key=m: self.change(key))
                      for m in ("day", "dusk", "swift")]
         commands += [(f"{tr('Launch')}    {tr(name)}", desc, lambda i=i: self.launch(i))
@@ -1575,6 +1582,9 @@ class Studio(Gtk.ApplicationWindow):
 
     def key(self, _, event):
         if event.state & Gdk.ModifierType.CONTROL_MASK:
+            if event.keyval in (Gdk.KEY_g, Gdk.KEY_G) and not event.state & Gdk.ModifierType.MOD1_MASK:
+                self.git_center()
+                return True
             if event.keyval in (Gdk.KEY_d, Gdk.KEY_D):
                 self.toggle_theme()
                 return True

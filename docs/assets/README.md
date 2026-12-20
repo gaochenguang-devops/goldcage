@@ -39,3 +39,5 @@
 `studio-git-refs.png` 为 v2.12.0 隔离测试仓库 Git-Playground，当前分支为 main，已选中标签 v1.0，尚未检出。
 
 `studio-daylight.png` 为 v2.13.0 隔离 XFCE 桌面实测截图，使用日出壁纸和 50% 透明度。
+
+`git-center.png` 展示 v2.14.0 隔离 XFCE 会话中含一个暂存文件的临时仓库。

@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.14.0 · 2026-12-20
+
+- Open Git Center with Ctrl + G. Clone, inspect diffs, stage files, commit, view 50 recent commits, stash and apply changes, fetch, fast-forward pull and push to origin.
+
 ## v2.13.1 · 2026-12-20
 
 - Restore theme switching for legacy moonlit wallpaper copies in /config/Pictures when they match the bundled image exactly.

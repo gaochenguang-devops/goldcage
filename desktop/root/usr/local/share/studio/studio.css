@@ -112,3 +112,4 @@
 #studio button.app {padding:12px 6px;}
 #studio.compact button.app {padding:9px 3px;}
 #studio.compact .toolbar button {padding:6px 8px;}
+#studio textview.git-output text {background-color:#0e192b;color:#e5edf9;}
