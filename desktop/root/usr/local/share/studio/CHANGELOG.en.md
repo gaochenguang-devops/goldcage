@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.19.1 · 2026-12-20
+
+- SSH cards keep host details on the left and seven compact actions in a single row on the right, starting with SSH, SFTP and SFTP terminal.
+
 ## v2.19.0 · 2026-12-20
 
 - SSH, command-line SFTP and tunnels now use a dedicated GoldCage SSH window with tabs, clipboard actions, disconnect confirmation and reconnect.

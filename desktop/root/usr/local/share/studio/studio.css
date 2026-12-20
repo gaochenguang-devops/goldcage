@@ -113,3 +113,8 @@
 #studio.compact button.app {padding:9px 3px;}
 #studio.compact .toolbar button {padding:6px 8px;}
 #studio textview.git-output text {background-color:#0e192b;color:#e5edf9;}
+
+#studio .ssh-actions button {padding:4px 8px; min-height:18px; border-radius:7px;}
+#studio .ssh-actions button label {font-size:13px;}
+#studio.compact .ssh-actions button {padding:4px 5px;}
+#studio.compact .ssh-actions button label {font-size:12px;}

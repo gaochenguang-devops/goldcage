@@ -106,7 +106,14 @@ def act(button, values=(), confirm=True):
     button.clicked()
 
 def actions():
-    return cards.get_children()[0].get_children()[1].get_children()[0].get_children()
+    card = cards.get_children()[0]
+    assert card.get_orientation() == Gtk.Orientation.HORIZONTAL
+    info, bar = card.get_children()
+    assert info.get_orientation() == Gtk.Orientation.VERTICAL
+    assert bar.get_valign() == Gtk.Align.CENTER
+    assert bar.get_orientation() == Gtk.Orientation.HORIZONTAL
+    assert len(bar.get_children()) == 7
+    return bar.get_children()
 
 act(new, ("Demo", "Development", "dev.example.com", "deploy"))
 assert "Demo" in store.load(store.PROFILE)
@@ -131,6 +138,8 @@ with patch.object(studio_remote, "launch") as launch, patch.object(studio_remote
     assert launch.call_args.args[0][-1] == "dev.example.com"
     actions()[1].clicked()
     assert files.call_args.args[1]["host"] == "dev.example.com"
+    actions()[2].clicked()
+    assert launch.call_args.args[0][0] == "/usr/bin/sftp"
 w.destroy()
 
 import studio_remote as remote

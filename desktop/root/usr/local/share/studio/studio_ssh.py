@@ -322,7 +322,7 @@ def panel(window, row, label, button, fill):
     def card(name, item):
         line = row(10)
         line.get_style_context().add_class("meters")
-        info = row(4, True)
+        info = row(3, True)
         fill(line, info)
         address = (item["user"] + "@" if item["user"] else "") + item["host"]
         if item["port"]:
@@ -333,22 +333,21 @@ def panel(window, row, label, button, fill):
             text.set_text(value)
             text.set_tooltip_text(value)
             text.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-            text.set_width_chars(12)
+            text.set_width_chars(10)
             info.add(text)
         status = text
-        actions = row(5, True)
-        line.add(actions)
-        first, second = row(5), row(5)
-        actions.add(first)
-        actions.add(second)
-        fill(first, button("SSH", lambda: connect(item), "primary"))
-        fill(first, button("SFTP", lambda: connect(item, files=True)))
+        actions = row(5)
+        actions.get_style_context().add_class("ssh-actions")
+        actions.set_valign(Gtk.Align.CENTER)
+        line.pack_end(actions, False, False, 0)
+        actions.add(button("SSH", lambda: connect(item), "primary"))
+        actions.add(button("SFTP", lambda: connect(item, files=True)))
+        actions.add(button("SFTP terminal", lambda: connect(item, cli=True)))
         test = button("Check", lambda: check(item, test, status))
-        first.add(test)
-        first.add(button("Edit", lambda: editor(name)))
-        first.add(button("Delete", lambda: delete(name, item)))
-        fill(second, button("SFTP terminal", lambda: connect(item, cli=True)))
-        fill(second, button("Port forwarding", lambda: tunnel(item)))
+        actions.add(test)
+        actions.add(button("Port forwarding", lambda: tunnel(item)))
+        actions.add(button("Edit", lambda: editor(name)))
+        actions.add(button("Delete", lambda: delete(name, item)))
         cards.add(line)
 
     def render(*_):

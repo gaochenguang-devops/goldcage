@@ -64,3 +64,8 @@
 #studio .muted, #studio .key {color:#293f5b;}
 #studio button:focus {border-color:#24589c;}
 #studio textview.git-output text {background-color:#f2f6fb;color:#172e4a;}
+
+#studio .ssh-actions button {padding:4px 8px; min-height:18px; border-radius:7px;}
+#studio .ssh-actions button label {font-size:13px;}
+#studio.compact .ssh-actions button {padding:4px 5px;}
+#studio.compact .ssh-actions button label {font-size:12px;}
