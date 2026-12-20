@@ -111,7 +111,7 @@ def panel(window, row, label, button, fill):
     search = Gtk.SearchEntry(placeholder_text=tr("Search connections"))
     fill(filters, search)
     page.add(filters)
-    tabs = Gtk.CheckButton(label=tr("Open terminal in a new tab"))
+    tabs = Gtk.CheckButton(label=tr("Open in a new GoldCage SSH tab"))
     tabs.set_active(True)
     page.add(tabs)
     message = label("", "gold")

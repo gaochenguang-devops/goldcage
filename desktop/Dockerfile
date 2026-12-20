@@ -147,7 +147,7 @@ RUN --mount=type=cache,id=gc-sftp-lists-${TARGETARCH},target=/var/lib/apt/lists,
     ssh_apt() { apt-get -o Dir::Etc::sourcelist=/tmp/ssh.list -o Dir::Etc::sourceparts=- \
         -o Acquire::Languages=none -o Acquire::https::Timeout=45 -o Acquire::Retries=2 "$@"; }; \
     ssh_apt update --error-on=any; \
-    DEBIAN_FRONTEND=noninteractive ssh_apt install -y --no-install-recommends python3-paramiko ssh-askpass-gnome; \
+    DEBIAN_FRONTEND=noninteractive ssh_apt install -y --no-install-recommends python3-paramiko ssh-askpass-gnome gir1.2-vte-2.91; \
     rm /tmp/ssh.list
 
 # Docker copies these permissions into new empty volumes. Never chown host bind mounts.

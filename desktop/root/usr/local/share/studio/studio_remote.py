@@ -13,8 +13,17 @@ from studio_ssh import command, hostname, port_ok
 
 
 def launch(args, tab=True):
-    subprocess.Popen(["xfce4-terminal", "--tab" if tab else "--window", "--hold", "-x", *args],
-                     cwd=Path.home())
+    from gi.repository import Gio
+    try:
+        from studio_terminal import SSHWindow
+    except (ImportError, ValueError) as exc:
+        raise RuntimeError(tr("Rebuild the desktop image to install VTE.")) from exc
+    app = Gio.Application.get_default()
+    if tab:
+        for window in app.get_windows():
+            if isinstance(window, SSHWindow):
+                return window.open_session(args)
+    return SSHWindow(app).open_session(args)
 
 
 def forwarding(item, kind, listen, target="", port=""):

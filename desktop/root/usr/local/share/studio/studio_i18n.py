@@ -2,6 +2,17 @@
 language = "en"
 
 ZH = {
+    "Open in a new GoldCage SSH tab": "在 GoldCage SSH 窗口中新建标签页",
+    "Disconnect": "断开连接",
+    "Disconnect this session?": "断开此会话？",
+    "Disconnect all sessions in this window?": "断开此窗口内的所有会话？",
+    "Session running": "会话运行中",
+    "Starting session…": "正在启动会话…",
+    "Session ended": "会话已结束",
+    "Copy": "复制",
+    "Paste": "粘贴",
+    "Reconnect": "重新连接",
+    "Rebuild the desktop image to install VTE.": "请重建桌面镜像以安装 VTE。",
     "Search connections": "搜索连接名、主机、用户或分组",
     "Edit connection": "编辑连接",
     "Edit": "编辑",

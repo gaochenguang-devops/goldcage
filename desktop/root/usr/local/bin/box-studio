@@ -1722,7 +1722,7 @@ class Studio(Gtk.ApplicationWindow):
 
 
 def activate(app):
-    window = app.get_active_window() or Studio(app)
+    window = next((w for w in app.get_windows() if isinstance(w, Studio)), None) or Studio(app)
     window.present()
 
 

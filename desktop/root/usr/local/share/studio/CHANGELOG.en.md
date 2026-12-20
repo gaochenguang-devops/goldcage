@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.19.0 · 2026-12-20
+
+- SSH, command-line SFTP and tunnels now use a dedicated GoldCage SSH window with tabs, clipboard actions, disconnect confirmation and reconnect.
+
 ## v2.18.0 · 2026-12-20
 
 - Search saved SSH connections, add or edit them in a dialog and confirm deletions. The list refreshes automatically. Open SSH or the SFTP browser directly from each row.

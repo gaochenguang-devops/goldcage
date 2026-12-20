@@ -132,3 +132,39 @@ with patch.object(studio_remote, "launch") as launch, patch.object(studio_remote
     actions()[1].clicked()
     assert files.call_args.args[1]["host"] == "dev.example.com"
 w.destroy()
+
+import studio_remote as remote
+import time
+
+def until(predicate):
+    deadline = time.monotonic() + 4
+    while not predicate():
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        assert time.monotonic() < deadline
+        time.sleep(.02)
+
+marker = Path.home() / "session-pid"
+first = remote.launch(["/bin/sh", "-c", 'test -t 0 && echo $$ > "$HOME/session-pid"; exec sleep 30'])
+until(marker.exists)
+pid = int(marker.read_text())
+second = remote.launch(["/bin/true"])
+window = first.get_toplevel()
+assert window == second.get_toplevel() and window.book.get_n_pages() == 2
+until(lambda: not second.running)
+assert second.retry.get_sensitive()
+second.retry.clicked()
+assert second.running
+until(lambda: not second.running)
+third = remote.launch(["/bin/true"], False)
+assert third.get_toplevel() != window
+until(lambda: not third.running)
+third.get_toplevel().destroy()
+with patch("studio_terminal.confirm", return_value=False):
+    window.close_tab(None, first)
+    assert first.running
+with patch("studio_terminal.confirm", return_value=True):
+    window.close_tab(None, first)
+until(lambda: not Path(f"/proc/{pid}").exists())
+window.close_tab(None, second)
+print("PASS Studio VTE pseudo-terminal, tab reuse, new window, reconnect and disconnect")
