@@ -141,6 +141,8 @@ COPY --link --from=vscode /opt/vscode/ /opt/vscode/
 # Docker copies these permissions into new empty volumes. Never chown host bind mounts.
 RUN install -d -o 1000 -g 1000 -m 0755 /skills /workspace/Desktop /workspace/Downloads /workspace/code
 COPY root/ /
+# Debian OpenJDK registers manpage alternatives even on stripped desktop images.
+RUN mkdir -p /usr/share/man/man1
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
         -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +
 RUN sed -i 's/\r$//' /usr/local/share/studio/*.desktop && \

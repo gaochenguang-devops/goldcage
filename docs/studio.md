@@ -31,6 +31,12 @@
 - 进程列表默认按 CPU 降序，可切换为按常驻内存排序。进程数为可读取的进程总数，表中仅显示前 8 项。CPU 与容器图表使用相同分母，RSS 包含共享页，不能直接相加当作容器内存用量。只读取进程名、PID 和统计字段，不采集启动参数或环境变量。
 - 「暂停」冻结当前读数，仍可重新排序。离开监控页后停止扫描进程。首页上的资源卡仍由首页布局设置控制。
 
+## 系统工具链
+
+按 `Ctrl + 8` 查看 Debian 系统命令（`/usr/bin`）。Go 检查 go 和 gofmt，Python 3 检查 python3、pip3 和虚拟环境支持，Java 检查 java 与 javac，Maven 检查 mvn。自定义 PATH 和项目虚拟环境可能使用不同版本。
+
+点击「开始安装」，确认包名后输入 y，再根据 APT 提示操作。安装需要联网并使用容器内 sudo。完成后点击「刷新」。重建容器后需重新安装。Python 项目可用 `/usr/bin/python3 -m venv .venv` 创建独立环境。
+
 ## Node.js 工具链
 
 1. 在「项目」选好工作目录，按 `Ctrl + 8` 打开 Toolchains。首次安装单个版本需联网，至少预留 350 MiB。安装是可选的，新镜像不会自动下载 Node.js。
@@ -129,7 +135,7 @@ bash tools/desktop-test/isolate.sh bash tools/desktop-test/smoke.sh
 | `Esc` | 关闭搜索框，回到工作台后再次按下关闭工作台 |
 | `Ctrl + 6` | 查看随镜像提供的更新记录 |
 | `Ctrl + 7` | 打开 AI 工具面板 |
-| `Ctrl + 8` | 管理 Node.js 工具链 |
+| `Ctrl + 8` | 管理系统和 Node.js 工具链 |
 | `Ctrl + 9` | 打开系统监控 |
 | `Ctrl + 1` 到 `Ctrl + 5` | 依次打开工作台、项目、本地服务、更新中心、桌面设置 |
 

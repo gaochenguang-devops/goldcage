@@ -2,6 +2,9 @@
 language = "en"
 
 ZH = {
+    "System toolchains": "系统工具链",
+    "Ready": "已就绪",
+    "Debian /usr/bin · Refresh after installation. Reinstall after rebuilding.": "Debian /usr/bin · 安装后请刷新，重建容器后需要重新安装。",
     "Monitor": "系统监控",
     "Container resources": "容器资源",
     "Home filesystem": "主目录文件系统",

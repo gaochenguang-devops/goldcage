@@ -926,6 +926,25 @@ class Studio(Gtk.ApplicationWindow):
         self.chain_busy = False
         page = row(14, True)
         header = row()
+        fill(header, label("System toolchains", "title"))
+        header.add(button("Open terminal", self.chain_shell))
+        self.system_refresh = button("Refresh", self.scan_system)
+        header.add(self.system_refresh)
+        page.add(header)
+        self.system_rows = {}
+        for name, (commands, _) in chains.SYSTEM.items():
+            line = styled(row(10), "meters")
+            line.add(label(name, "appname"))
+            fill(line, label(" · ".join(commands), "small"))
+            status = label("", "muted")
+            action = button("Set up", lambda n=name: self.setup_system(n))
+            action.set_sensitive(False)
+            line.add(status)
+            line.add(action)
+            self.system_rows[name] = status, action
+            page.add(line)
+        page.add(label("Debian /usr/bin · Refresh after installation. Reinstall after rebuilding.", "small"))
+        header = row()
         fill(header, label("Node.js", "title"))
         header.add(label("Linux · " + (chains.ARCH or "—"), "muted"))
         page.add(header)
@@ -961,6 +980,35 @@ class Studio(Gtk.ApplicationWindow):
         self.chain_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         page.add(self.chain_status)
         return page
+
+    def scan_system(self):
+        if not self.system_refresh.get_sensitive():
+            return
+        self.system_refresh.set_sensitive(False)
+        for status, action in self.system_rows.values():
+            status.set_text("…")
+            action.set_sensitive(False)
+
+        def finish(results):
+            for name, (version, missing) in results.items():
+                status, action = self.system_rows[name]
+                details = tr("Unavailable") + " " + ", ".join(missing) if missing else ""
+                status.set_text(" · ".join(filter(None, (version, details))))
+                action.get_child().set_text(tr("Set up" if missing else "Ready"))
+                action.set_sensitive(bool(missing))
+            self.system_refresh.set_sensitive(True)
+
+        def work():
+            GLib.idle_add(finish, {name: chains.system_status(name) for name in chains.SYSTEM})
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def setup_system(self, name):
+        try:
+            subprocess.Popen(["xfce4-terminal", "--disable-server", "-x", "/usr/bin/python3",
+                              "-I", chains.__file__, name, self.language], cwd="/")
+        except OSError as exc:
+            self.note(str(exc), True)
 
     def refresh_chain(self):
         try:
@@ -1361,6 +1409,7 @@ class Studio(Gtk.ApplicationWindow):
             self.refresh_services()
         if index == 7:
             self.refresh_chain()
+            self.scan_system()
         if index == 6:
             self.sync_ai_paths()
             self.check_ai()

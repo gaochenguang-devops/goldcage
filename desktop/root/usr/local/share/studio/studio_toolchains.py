@@ -1,4 +1,6 @@
 """User-local Node.js toolchains. Only the active symlink changes on switch."""
+import sys
+import re
 import fcntl
 import hashlib
 import os
@@ -153,3 +155,63 @@ class Manager:
                     if link.is_symlink() and link.readlink() == links[link]:
                         link.unlink()
                 raise
+
+
+# Debian tools are separate from the user-managed Node.js versions.
+SYSTEM = {
+    "Go (Golang)": (("go", "gofmt"), ("golang-go",)),
+    "Python 3": (("python3", "pip3", "venv"), ("python3", "python3-pip", "python3-venv")),
+    "Java JDK": (("java", "javac"), ("default-jdk-headless",)),
+    "Maven": (("mvn",), ("maven",)),
+}
+
+
+def system_status(name, root=Path("/usr")):
+    commands, _ = SYSTEM[name]
+    missing = []
+    for command in commands:
+        if command == "venv":
+            available = (root / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}"
+                         / "ensurepip/__init__.py").is_file()
+        else:
+            available = os.access(root / "bin" / command, os.X_OK)
+        if not available:
+            missing.append(command)
+    primary = commands[0]
+    version = ""
+    if primary not in missing:
+        args = {"go": ["version"], "python3": ["-I", "--version"],
+                "java": ["-version"], "mvn": ["-v"]}[primary]
+        try:
+            output = subprocess.check_output(
+                [root / "bin" / primary, *args], stderr=subprocess.STDOUT,
+                cwd="/", env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home()),
+                              "LANG": "C", "GOTOOLCHAIN": "local"}, timeout=6, text=True)
+            match = re.search(r"\d+(?:\.\d+)+", output)
+            version = match.group() if match else ""
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            missing.append(primary)
+    return version, missing
+
+
+def install_system(name, zh):
+    packages = SYSTEM[name][1]
+    print(("安装到当前容器，重建后需重装" if zh else
+           "Install in this container. Reinstall after rebuilding.") + "\n" + " ".join(packages))
+    if input("确认安装？[y/N] " if zh else "Install? [y/N] ").strip().lower() != "y":
+        return
+    apt = ["/usr/bin/sudo", "/usr/bin/apt-get", "-o", "Dir::Etc::sourceparts=-",
+           "-o", "Acquire::Languages=none", "-o", "Acquire::IndexTargets::deb-src::Sources::DefaultEnabled=false"]
+    try:
+        subprocess.run([*apt, "update", "--error-on=any"], check=True)
+        subprocess.run([*apt, "install", "--no-install-recommends", *packages], check=True)
+        if system_status(name)[1]:
+            raise ToolError("Incomplete installation")
+        print("安装完成，请刷新工具链" if zh else "Installed. Refresh Toolchains.")
+    except (OSError, subprocess.SubprocessError, ToolError) as exc:
+        print("安装未完成" if zh else "Installation failed", exc)
+    input("按回车关闭" if zh else "Press Enter to close")
+
+
+if __name__ == "__main__":
+    install_system(sys.argv[1], sys.argv[2] == "zh")

@@ -103,5 +103,18 @@ with patch.object(tc, "download", fetch):
     window = window.switch_language()
     assert window.heading.get_text() == "工具链" and first in window.chain_current.get_text()
     assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
+with patch("subprocess.Popen") as start:
+    window.setup_system("Java JDK")
+    assert start.call_args.args[0][-2:] == ["Java JDK", "zh"]
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    (root / "bin").mkdir()
+    (root / "bin/java").symlink_to("/bin/true")
+    assert tc.system_status("Java JDK", root)[1] == ["javac"]
+    assert tc.system_status("Python 3", root)[1] == ["python3", "pip3", "venv"]
+with patch("builtins.input", return_value="n"), patch("subprocess.run") as run:
+    tc.install_system("Go (Golang)", False)
+    run.assert_not_called()
+print("PASS Debian tool detection, terminal arguments and cancelled installation")
 window.destroy()
 print("PASS toolchain UI, failed commit, retry, rollback and language switch")

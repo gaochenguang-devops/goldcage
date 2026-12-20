@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.9.0 · 2026-12-19
+
+- Check Go, Python 3, Java JDK and Maven versions and missing components in Toolchains. Confirm installation in a terminal and refresh. Reinstall after rebuilding the container.
+
 ## v2.8.0 · 2026-12-19
 
 ### System monitor
