@@ -10,6 +10,7 @@ PAGES = (
     ("Updates", "updates", "updates"),
     ("Local services", "services", "ports services tcp"),
     ("Release notes", "history", "changelog releases history"),
+    ("AI tools", "spark", "ai tools cli codex claude AI 工具"),
 )
 
 
@@ -77,7 +78,7 @@ def sidebar(window):
     bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
                    for i, (name, symbol, _) in enumerate(PAGES)]
-    for index in (0, 2, 4):
+    for index in (0, 2, 6, 4):
         bar.add(window.tabs[index])
     bar.pack_end(window.tabs[1], False, False, 0)
     bar.pack_end(window.tabs[3], False, False, 0)

@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 import studio_i18n as i18n
 from studio_i18n import tr
 import studio_settings as prefs
+import studio_ai as ai
 import studio_projects as projects
 import studio_services as services
 
@@ -169,6 +170,7 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.add_named(self.updates(), "3")
         self.stack.add_named(self.services(), "4")
         self.stack.add_named(shell.changelog(self.releases), "5")
+        self.stack.add_named(self.ai_tools(), "6")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -676,6 +678,8 @@ class Studio(Gtk.ApplicationWindow):
         path = self.paths.get_active_id()
         self.favorite.get_child().set_text(tr("Unfavorite") if path in self.favorites else tr("☆ Favorite"))
         self.paths.set_tooltip_text(path)
+        if self.stack.get_visible_child_name() == "6":
+            self.sync_ai_paths()
         if self.stack.get_visible_child_name() not in ("0", "2"):
             return
         self.populate_trees([])
@@ -821,7 +825,79 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
 
-    def project_action(self, title):
+    def ai_tools(self):
+        page = row(14, True)
+        header = row()
+        fill(header, label("Project folder", "title"))
+        header.add(button("Browse", self.choose_project))
+        page.add(header)
+        self.ai_paths = shell.Choice()
+        self.ai_paths.connect("changed", lambda choice: self.paths.set_active_id(choice.get_active_id()))
+        page.add(self.ai_paths)
+        header = row()
+        fill(header, label("Local command-line tools", "title"))
+        self.ai_refresh = button("Refresh", self.check_ai)
+        header.add(self.ai_refresh)
+        page.add(header)
+        self.ai_cards = {}
+        for title in ai.TOOLS:
+            card = styled(row(14), "meters")
+            card.add(icon("codex" if title == "Codex" else "code", 36))
+            info = row(6, True)
+            info.add(label(title, "title"))
+            status = label("", "gold")
+            info.add(status)
+            location = label("", "small")
+            location.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            info.add(location)
+            fill(card, info)
+            launch = button("Open terminal", lambda t=title: self.launch_ai(t), "primary")
+            launch.set_valign(Gtk.Align.CENTER)
+            card.add(launch)
+            self.ai_cards[title] = (status, location, launch)
+            page.add(card)
+        page.add(label("Local versions only. Sign-in and connectivity are not checked.", "small"))
+        page.add(label("Online features require a connection. Setup asks before downloading.", "muted"))
+        return page
+
+    def sync_ai_paths(self):
+        self.ai_paths.remove_all()
+        for path, name in self.paths.options:
+            self.ai_paths.append(path, name)
+        self.ai_paths.set_active_id(self.paths.get_active_id())
+
+    def check_ai(self):
+        if not self.ai_refresh.get_sensitive():
+            return
+        self.ai_refresh.set_sensitive(False)
+        for status, location, launch in self.ai_cards.values():
+            status.set_text(tr("Loading…"))
+            location.set_text("")
+            launch.set_sensitive(False)
+
+        def check():
+            for title in ai.TOOLS:
+                GLib.idle_add(self.show_ai, title, ai.probe(title))
+            GLib.idle_add(self.ai_refresh.set_sensitive, True)
+
+        threading.Thread(target=check, daemon=True).start()
+
+    def show_ai(self, title, result):
+        if not self.get_realized():
+            return
+        path, state, detail = result
+        status, location, launch = self.ai_cards[title]
+        status.set_text(tr(state) + ("  ·  " + detail if detail else ""))
+        missing = title == "Claude Code" and not path
+        location.set_text(path or tr("Confirm installation in the terminal" if missing else "See Updates for installation options"))
+        location.set_tooltip_text(path)
+        launch.get_child().set_text(tr("Set up" if missing else "Open terminal"))
+        launch.set_sensitive(bool(path) or missing)
+
+    def launch_ai(self, title):
+        self.project_action(title, hold=True)
+
+    def project_action(self, title, hold=False):
         path = self.paths.get_active_id()
         if not path or not Path(path).is_dir():
             return self.note(tr("Folder no longer exists"), True)
@@ -834,12 +910,14 @@ class Studio(Gtk.ApplicationWindow):
         elif title == "Files":
             cmd = ["thunar", path]
         elif title in ("Codex", "Claude Code"):
-            tool = "codex" if title == "Codex" else "claude"
-            exe = shutil.which(tool, path=str(Path.home()/".local/bin") + ":" + os.environ["PATH"])
+            tool = ai.TOOLS[title]
+            exe = ai.executable(title)
             if not exe and tool == "claude":
                 exe = "/usr/local/bin/box-claude-code"
             if not exe:
                 return self.note("Not found: " + tool, True)
+            if hold:
+                cmd.append("--hold")
             cmd += ["--execute", exe]
         try:
             subprocess.Popen(cmd, cwd=path)
@@ -1066,6 +1144,9 @@ class Studio(Gtk.ApplicationWindow):
         workspace = index == 0 and "workspace" not in self.layout["hidden"]
         if workspace or index == 4:
             self.refresh_services()
+        if index == 6:
+            self.sync_ai_paths()
+            self.check_ai()
         if index == 3:
             self.run_job("versions")
         if index == 1:
@@ -1158,8 +1239,8 @@ class Studio(Gtk.ApplicationWindow):
             if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
                 self.search()
                 return True
-            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_6:
-                self.page((0, 2, 4, 3, 1, 5)[event.keyval - Gdk.KEY_1])
+            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_7:
+                self.page((0, 2, 4, 3, 1, 5, 6)[event.keyval - Gdk.KEY_1])
                 return True
         if event.keyval == Gdk.KEY_Escape:
             self.close()

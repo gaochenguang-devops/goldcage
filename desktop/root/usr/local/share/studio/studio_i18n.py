@@ -2,6 +2,21 @@
 language = "en"
 
 ZH = {
+    "AI tools": "AI 工具",
+    "Project folder": "项目目录",
+    "Local command-line tools": "本地命令行工具",
+    "Open terminal": "在终端启动",
+    "Installed": "已安装",
+    "Not installed": "未安装",
+    "Cannot run tool": "无法运行工具",
+    "Version check failed": "版本检查失败",
+    "Version check timed out": "版本检查超时",
+    "Unknown version": "版本未知",
+    "Set up": "开始安装",
+    "Confirm installation in the terminal": "请在终端确认安装",
+    "See Updates for installation options": "请前往更新中心查看安装选项",
+    "Local versions only. Sign-in and connectivity are not checked.": "仅检查本地版本，不检查登录状态和网络连接。",
+    "Online features require a connection. Setup asks before downloading.": "在线功能需要联网，下载安装前会请求确认。",
     ", developer": "，开发者",
     ". Current project unchanged.": "，保留当前项目选择",
     "?": "？",

@@ -29,3 +29,5 @@
 `studio-layout.png` 来自 v2.5.0 隔离测试桌面，展示 70% 透明度和展开的首页布局设置。
 
 `studio-transparent.png` 为 v2.5.1 隔离测试截图。XFWM 开启合成，工作台后方放置显示原壁纸的测试窗口，中文夜间模式透明度为 65%。
+
+`studio-ai.png` 来自 v2.6.0 的离线隔离测试桌面，展示 Codex 已安装和 Claude Code 未安装时的操作。

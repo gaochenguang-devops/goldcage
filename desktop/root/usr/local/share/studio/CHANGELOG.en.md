@@ -1,5 +1,13 @@
 # Release notes
 
+## v2.6.0 · 2026-12-19
+
+### AI tools
+
+- Press Ctrl + 7 to check local Codex and Claude Code versions, executable paths and status. Checks use a temporary home and do not inspect sign-in state.
+- Launch either CLI in your selected project or worktree. The terminal stays open after exit so you can read errors.
+- Missing Claude Code? Select Set up and confirm in the terminal before downloading.
+
 ## v2.5.1 · 2026-12-19
 
 ### Desktop transparency and language
