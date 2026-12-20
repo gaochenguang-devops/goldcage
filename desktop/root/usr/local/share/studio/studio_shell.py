@@ -12,6 +12,7 @@ PAGES = (
     ("Release notes", "history", "changelog releases history"),
     ("AI tools", "spark", "ai tools cli codex claude AI 工具"),
     ("Toolchains", "source", "node npm npx toolchain 开发环境 工具链"),
+    ("Monitor", "display", "cpu ram memory processes resources 进程 监控"),
 )
 
 
@@ -79,7 +80,7 @@ def sidebar(window):
     bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
                    for i, (name, symbol, _) in enumerate(PAGES)]
-    for index in (0, 2, 6, 7, 4):
+    for index in (0, 2, 6, 7, 4, 8):
         bar.add(window.tabs[index])
     bar.pack_end(window.tabs[1], False, False, 0)
     bar.pack_end(window.tabs[3], False, False, 0)
@@ -89,12 +90,13 @@ def sidebar(window):
 
 
 class Trend(Gtk.Image):
-    """Plot the last 48 readings on a fixed 0–100% scale."""
-    def __init__(self, color):
+    """Plot the recent readings on a fixed 0–100% scale."""
+    def __init__(self, color, width=96, height=30, limit=48):
         super().__init__()
         self.color = color
         self.values = []
-        self.set_size_request(96, 30)
+        self.width, self.height, self.limit = width, height, limit
+        self.set_size_request(width, height)
         self.set_halign(Gtk.Align.END)
 
     def sample(self, value):
@@ -103,26 +105,27 @@ class Trend(Gtk.Image):
             self.clear()
             return
         self.values.append(max(0, min(1, value)))
-        self.values = self.values[-48:]
-        pixels = bytearray(96 * 30 * 4)
+        self.values = self.values[-self.limit:]
+        width, height = self.width, self.height
+        pixels = bytearray(width * height * 4)
         rgb = bytes.fromhex(self.color[1:])
         previous = None
         count = len(self.values)
-        for x in range(0 if count > 1 else 94, 96):
-            position = x * (count - 1) / 95
+        for x in range(0 if count > 1 else width - 2, width):
+            position = x * (count - 1) / (width - 1)
             i = int(position)
             fraction = self.values[i]
             if i + 1 < count:
                 fraction += (self.values[i + 1] - fraction) * (position - i)
-            y = 28 - round(26 * fraction)
+            y = height - 2 - round((height - 4) * fraction)
             top, bottom = sorted((previous if previous is not None else y, y))
-            for line in range(top - 1, 30):
-                offset = (line * 96 + x) * 4
+            for line in range(top - 1, height):
+                offset = (line * width + x) * 4
                 pixels[offset:offset+3] = rgb
                 pixels[offset+3] = 255 if line <= bottom else 38
             previous = y
         self.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_bytes(
-            GLib.Bytes.new(bytes(pixels)), GdkPixbuf.Colorspace.RGB, True, 8, 96, 30, 384))
+            GLib.Bytes.new(bytes(pixels)), GdkPixbuf.Colorspace.RGB, True, 8, width, height, width * 4))
 
 
 class Palette(Gtk.Window):

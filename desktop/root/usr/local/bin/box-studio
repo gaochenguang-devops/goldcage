@@ -16,6 +16,7 @@ import studio_i18n as i18n
 from studio_i18n import tr
 import studio_settings as prefs
 import studio_ai as ai
+import studio_monitor as monitor
 import studio_toolchains as chains
 import studio_projects as projects
 import studio_services as services
@@ -74,39 +75,6 @@ def icon(name, size):
             path = ASSETS / "code.png"
     return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
         str(path), size, size, True))
-
-
-class Resources:
-    """Measure cgroup v2 usage; never substitute host memory for an unavailable limit."""
-    last = None
-
-    @staticmethod
-    def read(file):
-        return (Path("/sys/fs/cgroup") / file).read_text().strip()
-
-    def cpu(self):
-        quota, period = self.read("cpu.max").split()
-        cores = len(os.sched_getaffinity(0))
-        if quota != "max":
-            cores = min(cores, int(quota) / int(period))
-        usage = dict(line.split() for line in self.read("cpu.stat").splitlines())
-        current = (time.monotonic(), int(usage["usage_usec"]))
-        previous, self.last = self.last, current
-        if previous is None:
-            return "Sampling", None
-        load = (current[1] - previous[1]) / ((current[0] - previous[0]) * 1e6 * cores)
-        return f"{min(load, 1):.1%}", load
-
-    def memory(self):
-        used = int(self.read("memory.current"))
-        limit = self.read("memory.max")
-        if limit == "max":
-            return f"{used / 2**30:.1f} GiB", None
-        return f"{used / 2**30:.1f} / {int(limit) / 2**30:g} GiB", used / int(limit)
-
-    def disk(self):
-        total, used, free = shutil.disk_usage(Path.home())
-        return (f"可用 {free / 2**30:.1f} GiB" if i18n.language == "zh" else f"{free / 2**30:.1f} GiB free"), used / total
 
 
 class Studio(Gtk.ApplicationWindow):
@@ -173,6 +141,7 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.add_named(shell.changelog(self.releases), "5")
         self.stack.add_named(self.ai_tools(), "6")
         self.stack.add_named(self.toolchains(), "7")
+        self.stack.add_named(self.monitor(), "8")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -201,12 +170,15 @@ class Studio(Gtk.ApplicationWindow):
         self.sync_sampler()
 
     def stop_sampler(self, *_):
+        self.proc_generation += 1
+        self.proc_pending = self.proc_previous = None
         if self.sampler is not None:
             GLib.source_remove(self.sampler)
             self.sampler = None
 
     def sync_sampler(self, *_):
-        if self.minimized or not self.get_mapped() or self.stack.get_visible_child_name() != "0":
+        page = self.stack.get_visible_child_name()
+        if self.minimized or not self.get_mapped() or page not in ("0", "8") or (page == "8" and self.paused):
             self.stop_sampler()
         elif self.sampler is None:
             self.resources.last = None
@@ -221,7 +193,7 @@ class Studio(Gtk.ApplicationWindow):
         hero.add(self.clock)
         hero.add(self.date)
         page.add(hero)
-        self.resources = res = Resources()
+        self.resources = res = monitor.Resources()
         self.meters = []
         meters = row(10, homogeneous=True)
         for title, metric, color in [("CPU", res.cpu, "#db9d38"), ("Memory", res.memory, "#24ae88"),
@@ -827,6 +799,128 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
 
+    def monitor(self):
+        self.paused = self.sort_memory = False
+        self.proc_generation = 0
+        self.proc_previous = self.proc_pending = None
+        self.monitor_rows = []
+        page = row(12, True)
+        header = row()
+        fill(header, label("Container resources", "title"))
+        self.monitor_info = label("", "small")
+        header.add(self.monitor_info)
+        self.monitor_pause = button("Pause", self.toggle_sampling)
+        header.add(self.monitor_pause)
+        page.add(header)
+        charts = row(10, homogeneous=True)
+        self.monitor_charts = []
+        for name, (metric, _, small) in zip(("CPU", "Memory", "Home filesystem"), self.meters):
+            card = styled(row(6, True), "meters")
+            card.add(label(name, "small"))
+            value = label("—", "title")
+            value.set_ellipsize(Pango.EllipsizeMode.END)
+            card.add(value)
+            trend = shell.Trend(small.color, width=160, height=52, limit=60)
+            trend.set_halign(Gtk.Align.CENTER)
+            card.add(trend)
+            stats = label("", "muted")
+            stats.set_ellipsize(Pango.EllipsizeMode.END)
+            card.add(stats)
+            self.monitor_charts.append((metric, value, trend, stats))
+            charts.add(card)
+        page.add(charts)
+        header = row()
+        self.proc_title = label("", "title")
+        fill(header, self.proc_title)
+        self.monitor_sort = button("Sort by memory", self.toggle_sort)
+        header.add(self.monitor_sort)
+        page.add(header)
+        table = styled(row(7, True), "meters")
+        self.proc_lines = []
+        for i in range(9):
+            line = row(10)
+            cells = []
+            for title, width in (("PID", 7), ("Process", 0), ("CPU", 9), ("RSS", 12)):
+                cell = label(title if not i else "", "gold" if not i else "small", 1 if width else 0)
+                if width:
+                    cell.set_width_chars(width)
+                    line.add(cell)
+                else:
+                    cell.set_ellipsize(Pango.EllipsizeMode.END)
+                    fill(line, cell)
+                cells.append(cell)
+            if i:
+                self.proc_lines.append(cells)
+            table.add(line)
+        page.add(table)
+        page.add(label("CPU uses container capacity. RSS includes shared memory.", "muted"))
+        return page
+
+    def toggle_sampling(self):
+        self.paused = not self.paused
+        self.monitor_pause.get_child().set_text(tr("Resume" if self.paused else "Pause"))
+        self.sync_sampler()
+
+    def toggle_sort(self):
+        self.sort_memory = not self.sort_memory
+        self.monitor_sort.get_child().set_text(tr("Sort by CPU" if self.sort_memory else "Sort by memory"))
+        self.draw_rows()
+
+    def draw_rows(self):
+        count = len(self.monitor_rows)
+        self.proc_title.set_text(f"{tr('Processes')}  ·  {count}" if count else tr("Process data unavailable"))
+        def rank(item):
+            cpu = -1 if item[2] is None else item[2]
+            return (item[3], cpu) if self.sort_memory else (cpu, item[3])
+        items = sorted(self.monitor_rows, key=rank, reverse=True)
+        for i, cells in enumerate(self.proc_lines):
+            values = ("", "", "", "")
+            if i < count:
+                pid, name, cpu, rss = items[i]
+                values = (str(pid), name, "—" if cpu is None else f"{cpu:.1%}", f"{rss:.1f} MiB")
+            for cell, value in zip(cells, values):
+                cell.set_text(value)
+
+    def sample_monitor(self):
+        for metric, value, trend, stats in self.monitor_charts:
+            text, fraction = self.resources.measure(metric)
+            value.set_text(tr(text))
+            value.set_tooltip_text(tr(text))
+            # A fresh CPU baseline after pause is not a zero or missing sample.
+            if text == "Sampling":
+                stats.set_text(tr(text))
+                continue
+            trend.sample(fraction)
+            if trend.values:
+                current = "" if metric == self.resources.cpu else f"{trend.values[-1]:.1%}    "
+                summary = f"{current}{tr('Peak')} {max(trend.values):.1%}"
+            else:
+                summary = tr("No memory limit") if metric == self.resources.memory and text != "Unavailable" else tr(text)
+            stats.set_text(summary)
+        cores = self.resources.cores
+        cap = f"{cores:g} {tr('cores')}" if cores else "—"
+        self.monitor_info.set_text(f"{cap}  ·  {self.interval}s  ·  {tr('Last 60 samples')}")
+        if self.proc_pending is not None:
+            return
+        generation = self.proc_generation
+        self.proc_pending = generation
+        previous = self.proc_previous
+
+        def show(snapshot, rows):
+            if generation == self.proc_generation:
+                self.proc_pending = None
+                self.proc_previous, self.monitor_rows = snapshot, rows
+                self.draw_rows()
+
+        def read():
+            try:
+                result = monitor.processes(previous, cores)
+            except OSError:
+                result = None, []
+            GLib.idle_add(show, *result)
+
+        threading.Thread(target=read, daemon=True).start()
+
     def toolchains(self):
         self.chain = chains.Manager()
         self.chain_busy = False
@@ -1277,6 +1371,7 @@ class Studio(Gtk.ApplicationWindow):
         for i, b in enumerate(self.tabs):
             ctx = b.get_style_context()
             (ctx.add_class if i == index else ctx.remove_class)("active")
+        self.stop_sampler()
         self.stack.set_visible_child_name(str(index))
         if workspace or index == 2:
             self.project_changed()
@@ -1362,8 +1457,8 @@ class Studio(Gtk.ApplicationWindow):
             if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
                 self.search()
                 return True
-            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_8:
-                self.page((0, 2, 4, 3, 1, 5, 6, 7)[event.keyval - Gdk.KEY_1])
+            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_9:
+                self.page((0, 2, 4, 3, 1, 5, 6, 7, 8)[event.keyval - Gdk.KEY_1])
                 return True
         if event.keyval == Gdk.KEY_Escape:
             self.close()
@@ -1376,7 +1471,13 @@ class Studio(Gtk.ApplicationWindow):
         return False
 
     def update(self):
-        if self.stack.get_visible_child_name() != "0" or not self.get_mapped():
+        page = self.stack.get_visible_child_name()
+        if not self.get_mapped() or self.minimized:
+            return True
+        if page == "8" and not self.paused:
+            self.sample_monitor()
+            return True
+        if page != "0":
             return True
         now = datetime.now()
         greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 18 else "Good evening"
@@ -1390,10 +1491,7 @@ class Studio(Gtk.ApplicationWindow):
         if "resources" in self.layout["hidden"]:
             return True
         for metric, label_, trend in self.meters:
-            try:
-                text, fraction = metric()
-            except (ValueError, IndexError, KeyError, OSError, ZeroDivisionError):
-                text, fraction = "Unavailable", None
+            text, fraction = self.resources.measure(metric)
             label_.set_text(tr(text))
             trend.sample(fraction)
         return True

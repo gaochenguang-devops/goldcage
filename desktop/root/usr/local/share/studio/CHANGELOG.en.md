@@ -1,5 +1,13 @@
 # Release notes
 
+## v2.8.0 · 2026-12-19
+
+### System monitor
+
+- Press Ctrl + 9 for CPU, memory and home filesystem trends with peaks over the last 60 samples.
+- Sort the top eight processes by CPU or resident memory. Command-line arguments are not collected.
+- Pause and resume sampling. Process scans stop when you leave the monitor or minimize Studio. Unlimited memory shows usage without a percentage.
+
 ## v2.7.0 · 2026-12-19
 
 ### Node.js toolchains
