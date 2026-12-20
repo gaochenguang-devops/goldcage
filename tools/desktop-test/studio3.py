@@ -82,8 +82,16 @@ def brightness():
     return window.get_style_context().get_color(ui["Gtk"].StateFlags.NORMAL).red
 
 
+def wait_theme():
+    limit = time.monotonic() + 5
+    while (window.theme_busy or window.fade_tick is not None) and time.monotonic() < limit:
+        tick(.02)
+    assert not window.theme_busy and window.fade_tick is None
+
+
 for mode in ("swift", "day"):
     window.presets[mode].clicked()
+    wait_theme()
     assert prefs.state()["mode"] == mode
     assert all(prefs.read(k) == "false" for k in prefs.LIVE_WINDOWS)
 assert brightness() < .4
@@ -94,12 +102,22 @@ window.destroy()
 window = ui["Studio"](app)
 assert brightness() < .4
 window.theme_switch.clicked()
+wait_theme()
 assert brightness() > .8
 assert prefs.state()["mode"] == "dusk"
 for panel in (1, 2):
     assert prefs.read((prefs.PANEL, f"/panels/panel-{panel}/background-rgba", "double[]"))[0] < .2
 window.theme_switch.clicked()
+wait_theme()
 assert brightness() < .4
+for _ in range(5):
+    window.toggle_theme()
+wait_theme()
+assert not window.light and prefs.state()["mode"] == "dusk"
+window.toggle_theme()
+wait_theme()
+assert window.light and prefs.state()["mode"] == "day"
+print("PASS rapid theme toggles settle on final choice")
 window.page(1)
 print("PASS day/night contrast, persisted theme, terminal and both XFCE panels")
 window.actions["focus"].clicked()
@@ -120,6 +138,7 @@ for level in (0, 100, 73):
     window.glass.set_value(level)
     assert window.level_text.get_text() == f"{level}%"
 window.theme_switch.clicked()
+wait_theme()
 assert window.glass.get_value() == 73
 window.editors["resources"][1].clicked()
 window.editors["folders"][2].clicked()

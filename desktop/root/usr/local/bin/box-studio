@@ -85,7 +85,14 @@ class Studio(Gtk.ApplicationWindow):
         self.set_name("studio")
         self.set_icon_from_file(str(ASSETS / "studio.png"))
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.theme_css = Gtk.CssProvider()
+        self.theme_busy = False
+        self.requested_mode = None
+        self.theme_providers = {}
+        for light, filename in ((True, "studio-day.css"), (False, "studio.css")):
+            provider = Gtk.CssProvider()
+            provider.load_from_path(str(ASSETS / filename))
+            self.theme_providers[light] = provider
+        self.theme_css = None
         self.light = None
         self.layout = prefs.dashboard_settings()
         self.language = prefs.language()
@@ -98,17 +105,23 @@ class Studio(Gtk.ApplicationWindow):
         if visual:
             self.set_visual(visual)
         self.connect("composited-changed", lambda *_: self.render_glass())
-        Gtk.StyleContext.add_provider_for_screen(screen, self.theme_css, 800)
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css))
         monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
         area = monitor.get_workarea()
         self.set_default_size(min(area.width - 32, 1160), min(area.height - 50, 790))
         self.connect("key-press-event", self.key)
         base = row(0, True)
-        self.add(base)
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        overlay.add(base)
+        self.fade = Gtk.Image()
+        self.fade.set_no_show_all(True)
+        overlay.add_overlay(self.fade)
+        overlay.set_overlay_pass_through(self.fade, True)
+        self.fade_tick = None
         body = row(0)
         fill(base, body)
-        Gtk.StyleContext.add_provider_for_screen(screen, self.glass_css, 800)
+        Gtk.StyleContext.add_provider_for_screen(screen, self.glass_css, 801)
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(screen, self.glass_css))
         self.palette = None
         self.releases = shell.releases(ASSETS / ("CHANGELOG.md" if self.language == "zh" else "CHANGELOG.en.md"))
@@ -486,7 +499,71 @@ class Studio(Gtk.ApplicationWindow):
             page.add(line)
         return page
 
+    def fade_theme(self):
+        if self.fade_tick is not None:
+            self.remove_tick_callback(self.fade_tick)
+            self.fade_tick = None
+            self.fade.hide()
+            self.fade.clear()
+        if not self.get_mapped() or self.interval == 5 or self.get_scale_factor() != 1:
+            return
+        width, height = self.get_size()
+        if width * height > 2100000:
+            return
+        frame = Gdk.pixbuf_get_from_window(self.get_window(), 0, 0, width, height)
+        if frame is None:
+            return
+        self.fade.set_from_pixbuf(frame)
+        self.fade.set_opacity(1)
+        self.fade.show()
+        start = time.monotonic()
+
+        def animate(widget, clock):
+            left = max(0, 1 - (time.monotonic() - start) / .16)
+            self.fade.set_opacity(left * left)
+            if left:
+                return True
+            self.fade.hide()
+            self.fade.clear()
+            self.fade_tick = None
+            return False
+        self.fade_tick = self.add_tick_callback(animate)
+
+    def apply_theme(self, mode):
+        self.theme_busy = True
+
+        def finish(error):
+            if self.requested_mode != mode:
+                self.apply_theme(self.requested_mode)
+                return False
+            self.theme_busy = False
+            self.requested_mode = None
+            if error:
+                self.refresh_controls()
+                self.note(error, True)
+            else:
+                self.note(tr("Applied") + " · " + tr(prefs.MODES[mode]))
+            return False
+
+        def work():
+            try:
+                prefs.apply(mode)
+            except Exception as exc:
+                GLib.idle_add(finish, str(exc))
+            else:
+                GLib.idle_add(finish, None)
+
+        threading.Thread(target=work, daemon=True).start()
+
     def change(self, action):
+        if action in prefs.MODES:
+            self.requested_mode = action
+            self.display_mode(action)
+            if not self.theme_busy:
+                self.apply_theme(action)
+            return
+        if self.theme_busy:
+            return self.note(tr("Wait for the current task to finish"), True)
         try:
             if action == "reload":
                 subprocess.run(["xfdesktop", "--reload"], check=True, timeout=4)
@@ -500,7 +577,7 @@ class Studio(Gtk.ApplicationWindow):
             self.note(str(exc), True)
 
     def switch_language(self):
-        if self.busy or self.tree_busy or self.chain_busy:
+        if self.busy or self.tree_busy or self.chain_busy or self.theme_busy:
             self.note(tr("Wait for the current task to finish"), True)
             return
         target = "zh" if self.language == "en" else "en"
@@ -534,22 +611,30 @@ class Studio(Gtk.ApplicationWindow):
     def refresh_controls(self):
         data = prefs.state()
         mode = data.get("mode")
-        light = mode == "day"
-        if self.light != light:
-            self.theme_css.load_from_path(str(ASSETS / ("studio-day.css" if light else "studio.css")))
-            self.light = light
-            self.render_glass()
-            self.theme_switch.get_child().set_text(tr("☾  Dark") if light else tr("☀  Light"))
+        self.display_mode(self.requested_mode or mode)
         profile = data.get("performance", "custom")
         self.interval = 5 if profile == "low" else 2
         for key, widget in self.profiles.items():
             ctx = widget.get_style_context()
             (ctx.add_class if key == profile else ctx.remove_class)("selected")
+        self.focus.set_text(tr("Show icons") if prefs.read(prefs.ICONS) == "0" else tr("Hide icons"))
+
+    def display_mode(self, mode):
+        light = mode == "day"
+        if self.light != light:
+            screen = self.get_screen()
+            if self.theme_css is not None:
+                self.fade_theme()
+                Gtk.StyleContext.remove_provider_for_screen(screen, self.theme_css)
+            self.theme_css = self.theme_providers[light]
+            Gtk.StyleContext.add_provider_for_screen(screen, self.theme_css, 800)
+            self.light = light
+            self.render_glass()
+            self.theme_switch.get_child().set_text(tr("☾  Dark") if light else tr("☀  Light"))
         for name, widget in self.presets.items():
             self.mode_checks[name].set_text(tr("✓ Active") if name == mode else "")
             ctx = widget.get_style_context()
             (ctx.add_class if name == mode else ctx.remove_class)("selected")
-        self.focus.set_text(tr("Show icons") if prefs.read(prefs.ICONS) == "0" else tr("Hide icons"))
 
     def projects(self):
         page = row(14, True)
@@ -1402,9 +1487,9 @@ class Studio(Gtk.ApplicationWindow):
         return page
 
     def guard_update(self, *_):
-        if self.busy or self.tree_busy or self.chain_busy:
+        if self.busy or self.tree_busy or self.chain_busy or self.theme_busy:
             self.note(tr("Task running. Minimize Studio to keep it running."), True)
-        return self.busy or self.tree_busy or self.chain_busy
+        return self.busy or self.tree_busy or self.chain_busy or self.theme_busy
 
     def run_job(self, key):
         if self.busy:

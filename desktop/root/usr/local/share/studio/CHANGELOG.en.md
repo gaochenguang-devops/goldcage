@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.15.0 · 2026-12-20
+
+- Preload themes, fade between modes and sync XFCE in the background. Rapid clicks keep the final choice. Eco mode, high scaling and oversized windows skip the fade.
+
 ## v2.14.0 · 2026-12-20
 
 - Open Git Center with Ctrl + G. Clone, inspect diffs, stage files, commit, view 50 recent commits, stash and apply changes, fetch, fast-forward pull and push to origin.
