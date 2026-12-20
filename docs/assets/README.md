@@ -41,3 +41,5 @@
 `studio-daylight.png` 为 v2.13.0 隔离 XFCE 桌面实测截图，使用日出壁纸和 50% 透明度。
 
 `git-center.png` 展示 v2.14.0 隔离 XFCE 会话中含一个暂存文件的临时仓库。
+
+`studio-ssh.png` 展示 v2.16.0 的 SSH 连接页，使用隔离测试账户和示例主机名。

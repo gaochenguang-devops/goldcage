@@ -13,6 +13,7 @@ PAGES = (
     ("AI tools", "spark", "ai tools cli codex claude AI 工具"),
     ("Toolchains", "source", "node npm npx toolchain 开发环境 工具链"),
     ("Monitor", "display", "cpu ram memory processes resources 进程 监控"),
+    ("SSH", "source", "ssh sftp remote connections 远程连接 跳板机"),
 )
 
 
@@ -80,7 +81,7 @@ def sidebar(window):
     bar.add(section)
     window.tabs = [item(name, symbol, lambda i=i: window.page(i))
                    for i, (name, symbol, _) in enumerate(PAGES)]
-    for index in (0, 2, 6, 7, 4, 8):
+    for index in (0, 2, 6, 7, 9, 4, 8):
         bar.add(window.tabs[index])
     bar.pack_end(window.tabs[1], False, False, 0)
     bar.pack_end(window.tabs[3], False, False, 0)

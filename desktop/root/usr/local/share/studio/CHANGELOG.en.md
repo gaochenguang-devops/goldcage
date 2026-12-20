@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.16.0 · 2026-12-20
+
+- Press Ctrl + 0 for SSH connections. Use saved hosts, SSH aliases, password, private key, agent, jump host and SFTP terminals.
+
 ## v2.15.0 · 2026-12-20
 
 - Preload themes, fade between modes and sync XFCE in the background. Rapid clicks keep the final choice. Eco mode, high scaling and oversized windows skip the fade.
