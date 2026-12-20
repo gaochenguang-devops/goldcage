@@ -6,7 +6,7 @@ cmp CHANGELOG.md desktop/root/usr/local/share/studio/CHANGELOG.md || { echo "请
 for release in $(grep '^## v' CHANGELOG.md | cut -d' ' -f2); do
     grep -Fq "## $release " desktop/root/usr/local/share/studio/CHANGELOG.en.md || exit 1
 done
-docker build -t goldcage-fastbuild-dev:check ./desktop
+docker build ${SSH_DEBIAN_MIRROR:+--build-arg SSH_DEBIAN_MIRROR} -t goldcage-fastbuild-dev:check ./desktop
 # Reproduce an old root-owned cache on a disposable volume.
 docker run --rm --network none --memory 128m --entrypoint /bin/bash goldcage-fastbuild-dev:check -ec '
     mkdir -p /config/.cache

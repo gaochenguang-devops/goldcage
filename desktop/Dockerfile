@@ -138,6 +138,18 @@ RUN --mount=type=cache,id=gc-codex-${TARGETARCH},target=/var/cache/gc,sharing=lo
 # Link a reusable output layer, independent of changes to the desktop or Codex.
 COPY --link --from=vscode /opt/vscode/ /opt/vscode/
 
+# SFTP uses an OpenSSH subprocess for authentication and Paramiko for file operations.
+ARG SSH_DEBIAN_MIRROR=https://deb.debian.org
+RUN --mount=type=cache,id=gc-sftp-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
+    set -eu; . /etc/os-release; \
+    printf 'deb [by-hash=no] %s/debian %s main\ndeb https://deb.debian.org/debian-security %s-security main\n' \
+        "$SSH_DEBIAN_MIRROR" "$VERSION_CODENAME" "$VERSION_CODENAME" >/tmp/ssh.list; \
+    ssh_apt() { apt-get -o Dir::Etc::sourcelist=/tmp/ssh.list -o Dir::Etc::sourceparts=- \
+        -o Acquire::Languages=none -o Acquire::https::Timeout=45 -o Acquire::Retries=2 "$@"; }; \
+    ssh_apt update --error-on=any; \
+    DEBIAN_FRONTEND=noninteractive ssh_apt install -y --no-install-recommends python3-paramiko ssh-askpass-gnome; \
+    rm /tmp/ssh.list
+
 # Docker copies these permissions into new empty volumes. Never chown host bind mounts.
 RUN install -d -o 1000 -g 1000 -m 0755 /skills /workspace/Desktop /workspace/Downloads /workspace/code
 COPY root/ /

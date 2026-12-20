@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.17.0 · 2026-12-20
+
+- Group servers, check SSH reachability, open terminal tabs, browse and transfer files over SFTP, and start local, remote or dynamic forwarding.
+
 ## v2.16.0 · 2026-12-20
 
 - Press Ctrl + 0 for SSH connections. Use saved hosts, SSH aliases, password, private key, agent, jump host and SFTP terminals.
