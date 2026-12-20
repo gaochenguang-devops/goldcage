@@ -31,6 +31,17 @@
 - 进程列表默认按 CPU 降序，可切换为按常驻内存排序。进程数为可读取的进程总数，表中仅显示前 8 项。CPU 与容器图表使用相同分母，RSS 包含共享页，不能直接相加当作容器内存用量。只读取进程名、PID 和统计字段，不采集启动参数或环境变量。
 - 「暂停」冻结当前读数，仍可重新排序。离开监控页后停止扫描进程。首页上的资源卡仍由首页布局设置控制。
 
+## 持久化工具链
+
+1. 按 `Ctrl + 8`，在顶部选择版本并点击「安装并启用」。首次下载需联网，每个版本安装前至少预留 1 GiB 空闲空间。界面左侧显示已启用版本，下拉框用于选择目标。
+2. 打开新的 Bash 终端，运行 `go version`、`python3 -V`、`python3 -m pip -V` 或 `javac -version`。已有终端、进程和项目虚拟环境不会自动切换。切换 Python 后可按需新建虚拟环境。
+3. 在「环境变量」设置 GOPATH（绝对路径）、GOPROXY、PIP_INDEX_URL、JAVA_TOOL_OPTIONS。留空表示继承，按原文保存，不展开 `~` 和 `$HOME`，不要填写令牌。新 Bash 终端自动加载 PATH、GOROOT、JAVA_HOME。其他兼容 Shell 可手动执行 `. /usr/local/bin/box-sdk-env`。
+4. 已安装版本可断网切换。选择「默认 PATH」并切换可停止加载对应语言的托管版本，文件仍保留。系统工具区独立检测 Debian 的 /usr/bin，因此可能显示未安装。Maven 仍由 Debian 管理。
+
+版本、当前选择和环境配置保存在 `/config/.local/share/goldcage/sdk`。重建桌面时继续挂载同一个可写 /config，文件系统需支持符号链接和可执行权限。同架构复用已安装版本，跨架构需重新下载。各项目共用默认版本，项目工具或虚拟环境可自行覆盖。
+
+二进制版本与 SHA-256 固定在 [sdk.json](../desktop/root/usr/local/share/studio/sdk.json)。Go 使用 [Go 下载清单](https://go.dev/dl/?mode=json)，Python 使用 [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 的 CPython 独立发行包（校验清单来自 pbs-installer 2026.12.15），Java 使用 [Eclipse Temurin](https://adoptium.net/temurin/releases/) 的 HotSpot JDK。下载、解压或试运行失败时保持原选择。
+
 ## 系统工具链
 
 按 `Ctrl + 8` 查看 Debian 系统命令（`/usr/bin`）。Go 检查 go 和 gofmt，Python 3 检查 python3、pip3 和虚拟环境支持，Java 检查 java 与 javac，Maven 检查 mvn。自定义 PATH 和项目虚拟环境可能使用不同版本。
@@ -135,7 +146,7 @@ bash tools/desktop-test/isolate.sh bash tools/desktop-test/smoke.sh
 | `Esc` | 关闭搜索框，回到工作台后再次按下关闭工作台 |
 | `Ctrl + 6` | 查看随镜像提供的更新记录 |
 | `Ctrl + 7` | 打开 AI 工具面板 |
-| `Ctrl + 8` | 管理系统和 Node.js 工具链 |
+| `Ctrl + 8` | 管理持久化、系统和 Node.js 工具链 |
 | `Ctrl + 9` | 打开系统监控 |
 | `Ctrl + 1` 到 `Ctrl + 5` | 依次打开工作台、项目、本地服务、更新中心、桌面设置 |
 

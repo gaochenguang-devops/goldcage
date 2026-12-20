@@ -1,5 +1,10 @@
 # 更新记录
 
+## v2.10.0 · 2026-12-19
+
+- 在工具链中选择 Go、Python 或 Java JDK 的二进制版本，校验后安装到 /config。已安装版本可离线切换，重建桌面时复用同一数据卷即可保留。
+- 自动设置 PATH、GOROOT 和 JAVA_HOME，支持编辑 GOPATH、GOPROXY、PIP_INDEX_URL 和 JAVA_TOOL_OPTIONS。新 Bash 终端生效。
+
 ## v2.9.0 · 2026-12-19
 
 - 工具链新增 Go、Python 3、Java JDK 和 Maven，支持检测版本、提示缺失组件并在终端确认安装。安装后点击刷新，重建容器后需要重新安装。

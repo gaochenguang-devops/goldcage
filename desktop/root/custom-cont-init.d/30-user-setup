@@ -15,6 +15,10 @@ chmod 440 /etc/sudoers.d/90-nopasswd
 grep -q '.local/bin' "$H/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$H/.bashrc"
 grep -q '.local/bin' "$H/.profile" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$H/.profile"
 
+for rc in "$H/.bashrc" "$H/.profile"; do
+  grep -qF '/usr/local/bin/box-sdk-env' "$rc" || printf '\n[ ! -r /usr/local/bin/box-sdk-env ] || . /usr/local/bin/box-sdk-env\n' >> "$rc"
+done
+
 # 只修复初始化所需的目录，不递归扫描浏览器缓存、应用数据和用户桌面。
 for dir in .config .local .local/share .local/state Desktop .config/autostart; do
   mkdir -p "$H/$dir"

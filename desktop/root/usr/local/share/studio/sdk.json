@@ -1,0 +1,108 @@
+{
+  "Go": {
+    "1.27.5": {
+      "x64": [
+        "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz",
+        "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+      ],
+      "arm64": [
+        "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz",
+        "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+      ]
+    },
+    "1.26.12": {
+      "x64": [
+        "https://dl.google.com/go/go1.26.12.linux-amd64.tar.gz",
+        "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
+      ],
+      "arm64": [
+        "https://dl.google.com/go/go1.26.12.linux-arm64.tar.gz",
+        "f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428"
+      ]
+    }
+  },
+  "Python": {
+    "3.15.3": {
+      "x64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "8b24d2ebd7326059c68fabc9101526523421fc54b3a56e89e77b113111677da5"
+      ],
+      "arm64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.15.3%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d"
+      ]
+    },
+    "3.14.11": {
+      "x64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19"
+      ],
+      "arm64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758"
+      ]
+    },
+    "3.13.18": {
+      "x64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7"
+      ],
+      "arm64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d"
+      ]
+    },
+    "3.12.16": {
+      "x64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad"
+      ],
+      "arm64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "377068f63325422b75679c9c1b3f9a73d5630ea545b289cfe4bc6b969dfd1c20"
+      ]
+    },
+    "3.11.18": {
+      "x64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "5f30d27b1b62ad31d6a229d8da25a8d331fecde5ee64f8aef0ed53be0dadd0a3"
+      ],
+      "arm64": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "d7724ebe89a9e37ebd1e973f618c691dc434dd588994b41847215689a2e3bba0"
+      ]
+    }
+  },
+  "Java": {
+    "25.0.5.1": {
+      "x64": [
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+        "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
+      ],
+      "arm64": [
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_linux_hotspot_25.0.5.1_2.tar.gz",
+        "c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984"
+      ]
+    },
+    "21.0.13.1": {
+      "x64": [
+        "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+        "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
+      ],
+      "arm64": [
+        "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz",
+        "8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1"
+      ]
+    },
+    "17.0.21.1": {
+      "x64": [
+        "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz",
+        "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
+      ],
+      "arm64": [
+        "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21.1_2.tar.gz",
+        "1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
+      ]
+    }
+  }
+}

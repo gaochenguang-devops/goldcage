@@ -1,5 +1,10 @@
 # Release notes
 
+## v2.10.0 · 2026-12-19
+
+- Select verified Go, Python and Java JDK binaries. Reuse /config after rebuilding and switch installed versions offline.
+- New Bash terminals load PATH, GOROOT and JAVA_HOME automatically. Configure GOPATH, GOPROXY, PIP_INDEX_URL and JAVA_TOOL_OPTIONS in Environment.
+
 ## v2.9.0 · 2026-12-19
 
 - Check Go, Python 3, Java JDK and Maven versions and missing components in Toolchains. Confirm installation in a terminal and refresh. Reinstall after rebuilding the container.

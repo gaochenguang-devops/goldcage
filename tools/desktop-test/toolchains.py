@@ -116,5 +116,61 @@ with patch("builtins.input", return_value="n"), patch("subprocess.run") as run:
     tc.install_system("Go (Golang)", False)
     run.assert_not_called()
 print("PASS Debian tool detection, terminal arguments and cancelled installation")
+import studio_sdk as sdk
+import subprocess
+
+def fake_sdk(url, dest):
+    lang, v = next((name, v) for name, versions in sdk.CATALOG.items()
+                   for v, assets in versions.items() if assets[tc.ARCH][0] == url)
+    with tarfile.open(dest, "w:gz") as tar:
+        for cmd in sdk.COMMANDS[lang]:
+            payload = f"#!/bin/sh\necho {v}\n".encode()
+            entry = tarfile.TarInfo("runtime/bin/" + cmd)
+            entry.size, entry.mode = len(payload), 0o755
+            tar.addfile(entry, io.BytesIO(payload))
+    sdk.CATALOG[lang][v][tc.ARCH][1] = hashlib.sha256(dest.read_bytes()).hexdigest()
+
+packages = {}
+with tempfile.TemporaryDirectory() as tmp:
+    for versions in sdk.CATALOG.values():
+        for assets in versions.values():
+            url = assets[tc.ARCH][0]
+            path = Path(tmp) / "fixture"
+            fake_sdk(url, path)
+            packages[url] = path.read_bytes()
+with patch.object(sdk, "fetch", lambda url, dest: dest.write_bytes(packages[url])):
+    for lang, versions in sdk.CATALOG.items():
+        _, choice, action = window.sdk_rows[lang]
+        a, b = list(versions)[:2]
+        click(action)
+        assert window.sdk.active(lang) == a, window.sdk_status.get_text()
+        with patch.object(sdk, "fetch", lambda url, path: path.write_bytes(b"bad")):
+            rejected(lambda: window.sdk.activate(lang, b), "Checksum mismatch")
+        assert window.sdk.active(lang) == a, window.sdk_status.get_text()
+        choice.set_active_id(b)
+        click(action)
+        assert sdk.SDK().active(lang) == b
+        with patch.object(sdk, "fetch", side_effect=AssertionError("offline")):
+            choice.set_active_id(a)
+            click(action)
+        assert window.sdk.active(lang) == a, window.sdk_status.get_text()
+print("PASS SDK selection, checksums, offline switching and persistence")
+literal = "$(echo expanded) $HOME ' spaced"
+window.sdk.save({"GOPROXY": literal, "GOPATH": "/tmp/go folder"})
+rejected(lambda: window.sdk.save({"GOPATH": "~/go"}), "Use absolute paths for GOPATH")
+assert sdk.SDK().values()["GOPROXY"] == literal
+result = subprocess.check_output(["bash", "-ec", """
+. /usr/local/bin/box-sdk-env
+test "$GOROOT/bin/go" = "$(command -v go)"
+test "$JAVA_HOME/bin/java" = "$(command -v java)"
+test "$GOPATH" = "/tmp/go folder"
+python3 --version
+echo "$GOPROXY"
+"""], text=True)
+assert result.splitlines() == [window.sdk.active("Python"), literal]
+for lang in sdk.CATALOG:
+    window.sdk.activate(lang, None)
+    assert not window.sdk.active(lang)
+print("PASS SDK shell exports, literal values, validation and default PATH")
 window.destroy()
 print("PASS toolchain UI, failed commit, retry, rollback and language switch")

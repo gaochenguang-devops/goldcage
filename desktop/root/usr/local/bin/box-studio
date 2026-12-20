@@ -18,6 +18,7 @@ import studio_settings as prefs
 import studio_ai as ai
 import studio_monitor as monitor
 import studio_toolchains as chains
+import studio_sdk as sdk
 import studio_projects as projects
 import studio_services as services
 
@@ -921,13 +922,127 @@ class Studio(Gtk.ApplicationWindow):
 
         threading.Thread(target=read, daemon=True).start()
 
+    def sdk_panel(self, page):
+        self.sdk = sdk.SDK()
+        self.sdk_rows = {}
+        header = row()
+        fill(header, label("Persistent toolchains", "title"))
+        header.add(button("Environment", self.edit_sdk_env))
+        header.add(button("Open terminal", self.chain_shell, "primary"))
+        page.add(header)
+        for lang in sdk.CATALOG:
+            line = styled(row(10), "meters")
+            line.add(label(lang, "appname"))
+            active = label("", "muted")
+            fill(line, active)
+            choice = shell.Choice(compact=True)
+            choice.set_size_request(140, -1)
+            action = button("", lambda name=lang: self.activate_sdk(name), "primary")
+            self.sdk_rows[lang] = active, choice, action
+            choice.connect("changed", lambda _, name=lang: self.sdk_action(name))
+            line.add(choice)
+            line.add(action)
+            page.add(line)
+        self.sdk_status = label("Verified binaries · Saved in /config · Open a new Bash terminal after switching.", "small")
+        self.sdk_status.set_line_wrap(True)
+        self.sdk_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        page.add(self.sdk_status)
+        self.refresh_sdk()
+
+    def refresh_sdk(self):
+        for lang, versions in sdk.CATALOG.items():
+            active, choice, _ = self.sdk_rows[lang]
+            version = self.sdk.active(lang)
+            active.set_text(version or tr("Default PATH"))
+            selected = choice.get_active_id() or version or next(iter(versions))
+            choice.remove_all()
+            for v in versions:
+                installed = (self.sdk.root / lang / v).is_dir()
+                choice.append(v, v + (" · " + tr("Installed") if installed else ""))
+            choice.append("default", tr("Default PATH"))
+            if not choice.set_active_id(selected):
+                choice.set_active(0)
+            self.sdk_action(lang)
+
+    def sdk_action(self, lang):
+        _, choice, action = self.sdk_rows[lang]
+        target = choice.get_active_id()
+        current = target == (self.sdk.active(lang) or "default")
+        local = target == "default" or (self.sdk.root / lang / target).is_dir()
+        action.get_child().set_text(tr("Active" if current else "Switch" if local else "Install and use"))
+        choice.set_sensitive(not self.chain_busy)
+        action.set_sensitive(bool(chains.ARCH) and not current and not self.chain_busy)
+
+    def activate_sdk(self, lang):
+        if self.chain_busy:
+            return
+        target = self.sdk_rows[lang][1].get_active_id()
+        self.chain_busy = True
+        self.refresh_chain()
+        local = target == "default" or (self.sdk.root / lang / target).is_dir()
+        self.sdk_status.set_text(lang + " · " + tr("Switching versions…" if local else "Downloading and verifying…"))
+
+        def finish(error):
+            self.chain_busy = False
+            self.refresh_chain()
+            self.sdk_status.set_text(tr(error or "Saved. Open a new Bash terminal."))
+
+        def work():
+            error = None
+            try:
+                self.sdk.activate(lang, None if target == "default" else target)
+            except Exception as exc:
+                error = str(exc)
+            GLib.idle_add(finish, error)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def edit_sdk_env(self):
+        try:
+            values = self.sdk.values()
+        except (OSError, UnicodeError) as exc:
+            return self.note(str(exc), True)
+        dialog = Gtk.Dialog(title=tr("Environment"), transient_for=self, modal=True)
+        dialog.set_name("studio")
+        dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Save"), Gtk.ResponseType.OK)
+        box = dialog.get_content_area()
+        box.set_border_width(18)
+        box.set_spacing(10)
+        box.add(label("PATH, GOROOT and JAVA_HOME follow the selected versions.", "small"))
+        entries = {}
+        for key, hint in zip(sdk.VARIABLES, (str(Path.home() / "go"), "https://proxy.golang.org,direct",
+                                            "https://pypi.org/simple", "-Xmx1g")):
+            line = row(8)
+            title = label(key, "appname")
+            title.set_size_request(176, -1)
+            line.add(title)
+            entry = Gtk.Entry(placeholder_text=hint)
+            entry.set_width_chars(30)
+            entry.set_text(values.get(key, ""))
+            entries[key] = entry
+            fill(line, entry)
+            box.add(line)
+        box.add(label("Literal values only. Leave blank to inherit. Do not enter secrets.", "muted"))
+        error = label("", "gold")
+        box.add(error)
+        dialog.show_all()
+        while dialog.run() == Gtk.ResponseType.OK:
+            try:
+                self.sdk.save({key: entry.get_text().strip() for key, entry in entries.items()})
+            except (OSError, chains.ToolError) as exc:
+                error.set_text(tr(str(exc)))
+                continue
+            self.sdk_status.set_text(tr("Saved. Open a new Bash terminal."))
+            break
+        dialog.destroy()
+
     def toolchains(self):
         self.chain = chains.Manager()
         self.chain_busy = False
         page = row(14, True)
+        self.sdk_panel(page)
         header = row()
         fill(header, label("System toolchains", "title"))
-        header.add(button("Open terminal", self.chain_shell))
         self.system_refresh = button("Refresh", self.scan_system)
         header.add(self.system_refresh)
         page.add(header)
@@ -1011,6 +1126,7 @@ class Studio(Gtk.ApplicationWindow):
             self.note(str(exc), True)
 
     def refresh_chain(self):
+        self.refresh_sdk()
         try:
             current, previous = self.chain.current(), self.chain.previous()
         except (chains.ToolError, OSError) as exc:
