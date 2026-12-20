@@ -12,12 +12,13 @@ if [ -r "$_gc_sdk/environment" ]; then
         esac
     done < "$_gc_sdk/environment"
 fi
-for _gc_lang in Go Python Java; do
+for _gc_lang in Go Python Java Maven; do
     _gc_dir=$(readlink -e "$_gc_sdk/$_gc_arch/$_gc_lang/active") || continue
     [ -d "$_gc_dir/bin" ] || continue
     case "$_gc_lang" in
         Go) export GOROOT="$_gc_dir" ;;
         Java) export JAVA_HOME="$_gc_dir" ;;
+        Maven) export MAVEN_HOME="$_gc_dir" ;;
     esac
     case ":$PATH:" in *":$_gc_dir/bin:"*) ;; *) export PATH="$_gc_dir/bin:$PATH" ;; esac
 done

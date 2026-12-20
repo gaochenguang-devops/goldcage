@@ -32,6 +32,6 @@
 
 `studio-ai.png` 来自 v2.6.1 的离线隔离测试桌面，展示已安装 Claude Desktop 但未安装 Claude Code CLI 的情形。
 
-`studio-toolchains.png` 为 v2.7.0 独立测试容器中的工具链面板，展示首次安装入口。
+`studio-toolchains.png` 为 v2.11.0 隔离测试桌面的统一工具链，使用只读测试卷展示已安装的 Go、Python、Java 和 Maven。
 
 `studio-monitor.png` 来自 v2.8.0 的隔离测试容器，限额为 2 核、1 GiB，采样期间运行了短时 CPU 负载。

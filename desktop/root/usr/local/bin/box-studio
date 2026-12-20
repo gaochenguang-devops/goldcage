@@ -922,7 +922,9 @@ class Studio(Gtk.ApplicationWindow):
 
         threading.Thread(target=read, daemon=True).start()
 
-    def sdk_panel(self, page):
+    def toolchains(self):
+        self.chain_busy = False
+        page = row(14, True)
         self.sdk = sdk.SDK()
         self.sdk_rows = {}
         header = row()
@@ -930,9 +932,11 @@ class Studio(Gtk.ApplicationWindow):
         header.add(button("Environment", self.edit_sdk_env))
         header.add(button("Open terminal", self.chain_shell, "primary"))
         page.add(header)
-        for lang in sdk.CATALOG:
+        for lang in sdk.TOOLS:
             line = styled(row(10), "meters")
-            line.add(label(lang, "appname"))
+            title = label(lang, "appname")
+            title.set_size_request(86, -1)
+            line.add(title)
             active = label("", "muted")
             fill(line, active)
             choice = shell.Choice(compact=True)
@@ -943,24 +947,35 @@ class Studio(Gtk.ApplicationWindow):
             line.add(choice)
             line.add(action)
             page.add(line)
+        page.add(label("Node.js includes npm and npx. Activate Java before using Maven.", "small"))
         self.sdk_status = label("Verified binaries · Saved in /config · Open a new Bash terminal after switching.", "small")
         self.sdk_status.set_line_wrap(True)
         self.sdk_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         page.add(self.sdk_status)
         self.refresh_sdk()
+        return page
 
     def refresh_sdk(self):
-        for lang, versions in sdk.CATALOG.items():
+        for lang, versions in sdk.TOOLS.items():
             active, choice, _ = self.sdk_rows[lang]
-            version = self.sdk.active(lang)
-            active.set_text(version or tr("Default PATH"))
+            try:
+                version = self.sdk.active(lang)
+                previous = self.sdk.node.previous() if lang == "Node.js" else None
+            except (chains.ToolError, OSError) as exc:
+                active.set_text(tr(str(exc)))
+                choice.set_sensitive(False)
+                self.sdk_rows[lang][2].set_sensitive(False)
+                continue
+            active.set_text(tr("Active version") + " · " + version if version else tr("Default PATH"))
             selected = choice.get_active_id() or version or next(iter(versions))
             choice.remove_all()
             for v in versions:
-                installed = (self.sdk.root / lang / v).is_dir()
+                installed = self.sdk.installed(lang, v)
                 choice.append(v, v + (" · " + tr("Installed") if installed else ""))
+            if previous:
+                choice.append("rollback", tr("Roll back") + " · " + previous)
             choice.append("default", tr("Default PATH"))
-            if not choice.set_active_id(selected):
+            if not choice.set_active_id(selected) and not choice.set_active_id(version):
                 choice.set_active(0)
             self.sdk_action(lang)
 
@@ -968,8 +983,8 @@ class Studio(Gtk.ApplicationWindow):
         _, choice, action = self.sdk_rows[lang]
         target = choice.get_active_id()
         current = target == (self.sdk.active(lang) or "default")
-        local = target == "default" or (self.sdk.root / lang / target).is_dir()
-        action.get_child().set_text(tr("Active" if current else "Switch" if local else "Install and use"))
+        local = target in ("default", "rollback") or self.sdk.installed(lang, target)
+        action.get_child().set_text(tr("Active" if current else "Roll back" if target == "rollback" else "Switch" if local else "Install and use"))
         choice.set_sensitive(not self.chain_busy)
         action.set_sensitive(bool(chains.ARCH) and not current and not self.chain_busy)
 
@@ -978,13 +993,15 @@ class Studio(Gtk.ApplicationWindow):
             return
         target = self.sdk_rows[lang][1].get_active_id()
         self.chain_busy = True
-        self.refresh_chain()
-        local = target == "default" or (self.sdk.root / lang / target).is_dir()
+        self.refresh_sdk()
+        local = target in ("default", "rollback") or self.sdk.installed(lang, target)
         self.sdk_status.set_text(lang + " · " + tr("Switching versions…" if local else "Downloading and verifying…"))
 
         def finish(error):
             self.chain_busy = False
-            self.refresh_chain()
+            if not error and target == "rollback":
+                self.sdk_rows[lang][1].remove_all()
+            self.refresh_sdk()
             self.sdk_status.set_text(tr(error or "Saved. Open a new Bash terminal."))
 
         def work():
@@ -1008,7 +1025,7 @@ class Studio(Gtk.ApplicationWindow):
         box = dialog.get_content_area()
         box.set_border_width(18)
         box.set_spacing(10)
-        box.add(label("PATH, GOROOT and JAVA_HOME follow the selected versions.", "small"))
+        box.add(label("PATH, GOROOT, JAVA_HOME and MAVEN_HOME follow the selected versions.", "small"))
         entries = {}
         for key, hint in zip(sdk.VARIABLES, (str(Path.home() / "go"), "https://proxy.golang.org,direct",
                                             "https://pypi.org/simple", "-Xmx1g")):
@@ -1035,141 +1052,6 @@ class Studio(Gtk.ApplicationWindow):
             self.sdk_status.set_text(tr("Saved. Open a new Bash terminal."))
             break
         dialog.destroy()
-
-    def toolchains(self):
-        self.chain = chains.Manager()
-        self.chain_busy = False
-        page = row(14, True)
-        self.sdk_panel(page)
-        header = row()
-        fill(header, label("System toolchains", "title"))
-        self.system_refresh = button("Refresh", self.scan_system)
-        header.add(self.system_refresh)
-        page.add(header)
-        self.system_rows = {}
-        for name, (commands, _) in chains.SYSTEM.items():
-            line = styled(row(10), "meters")
-            line.add(label(name, "appname"))
-            fill(line, label(" · ".join(commands), "small"))
-            status = label("", "muted")
-            action = button("Set up", lambda n=name: self.setup_system(n))
-            action.set_sensitive(False)
-            line.add(status)
-            line.add(action)
-            self.system_rows[name] = status, action
-            page.add(line)
-        page.add(label("Debian /usr/bin · Refresh after installation. Reinstall after rebuilding.", "small"))
-        header = row()
-        fill(header, label("Node.js", "title"))
-        header.add(label("Linux · " + (chains.ARCH or "—"), "muted"))
-        page.add(header)
-        top = styled(row(12), "meters")
-        info = row(5, True)
-        info.add(label("Active version", "small"))
-        self.chain_current = label("", "title")
-        self.chain_previous = label("", "muted")
-        info.add(self.chain_current)
-        info.add(self.chain_previous)
-        fill(top, info)
-        self.chain_back = button("Roll back", lambda: self.switch_chain(None))
-        self.chain_terminal = button("Open terminal", self.chain_shell, "primary")
-        for control in (self.chain_back, self.chain_terminal):
-            control.set_valign(Gtk.Align.CENTER)
-            top.add(control)
-        page.add(top)
-        page.add(label("Available versions", "title"))
-        self.chain_buttons = {}
-        for version in chains.VERSIONS:
-            line = styled(row(12), "meters")
-            line.add(shell.glyph("source"))
-            fill(line, label("Node.js   " + version, "appname"))
-            line.add(label("npm  ·  npx", "small"))
-            action = button("", lambda v=version: self.switch_chain(v))
-            self.chain_buttons[version] = action
-            line.add(action)
-            page.add(line)
-        page.add(label("New terminals use ~/.local/bin. Running processes keep their version.", "small"))
-        page.add(label("Downloads from nodejs.org are checked against pinned SHA-256 hashes.", "muted"))
-        self.chain_status = label("", "gold")
-        self.chain_status.set_line_wrap(True)
-        self.chain_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        page.add(self.chain_status)
-        return page
-
-    def scan_system(self):
-        if not self.system_refresh.get_sensitive():
-            return
-        self.system_refresh.set_sensitive(False)
-        for status, action in self.system_rows.values():
-            status.set_text("…")
-            action.set_sensitive(False)
-
-        def finish(results):
-            for name, (version, missing) in results.items():
-                status, action = self.system_rows[name]
-                details = tr("Unavailable") + " " + ", ".join(missing) if missing else ""
-                status.set_text(" · ".join(filter(None, (version, details))))
-                action.get_child().set_text(tr("Set up" if missing else "Ready"))
-                action.set_sensitive(bool(missing))
-            self.system_refresh.set_sensitive(True)
-
-        def work():
-            GLib.idle_add(finish, {name: chains.system_status(name) for name in chains.SYSTEM})
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def setup_system(self, name):
-        try:
-            subprocess.Popen(["xfce4-terminal", "--disable-server", "-x", "/usr/bin/python3",
-                              "-I", chains.__file__, name, self.language], cwd="/")
-        except OSError as exc:
-            self.note(str(exc), True)
-
-    def refresh_chain(self):
-        self.refresh_sdk()
-        try:
-            current, previous = self.chain.current(), self.chain.previous()
-        except (chains.ToolError, OSError) as exc:
-            current = previous = None
-            self.chain_status.set_text(tr(str(exc)))
-        self.chain_current.set_text("Node.js " + current if current else tr("No managed version"))
-        self.chain_previous.set_text(tr("Previous version") + "  ·  " + (previous or "—"))
-        ready = bool(chains.ARCH) and not self.chain_busy
-        self.chain_back.set_sensitive(ready and bool(previous))
-        self.chain_terminal.set_sensitive(ready and bool(current))
-        for version, action in self.chain_buttons.items():
-            installed = (self.chain.versions / version).is_dir()
-            action.get_child().set_text(tr("Active" if version == current else
-                                           "Switch" if installed else "Install and use"))
-            action.set_sensitive(ready and version != current)
-        if not chains.ARCH:
-            self.chain_status.set_text(tr("Unsupported architecture"))
-
-    def switch_chain(self, version):
-        if self.chain_busy:
-            return
-        self.chain_busy = True
-        self.refresh_chain()
-        downloading = version and not (self.chain.versions / version).exists()
-        self.chain_status.set_text(tr("Downloading and verifying…" if downloading else "Switching versions…"))
-
-        def finish(error):
-            self.chain_busy = False
-            self.chain_status.set_text(tr(error or "Version activated"))
-            self.refresh_chain()
-
-        def work():
-            error = None
-            try:
-                if version is None:
-                    self.chain.rollback()
-                else:
-                    self.chain.activate(version)
-            except Exception as exc:
-                error = str(exc)
-            GLib.idle_add(finish, error)
-
-        threading.Thread(target=work, daemon=True).start()
 
     def chain_shell(self):
         directory = self.paths.get_active_id()
@@ -1524,8 +1406,7 @@ class Studio(Gtk.ApplicationWindow):
         if workspace or index == 4:
             self.refresh_services()
         if index == 7:
-            self.refresh_chain()
-            self.scan_system()
+            self.refresh_sdk()
         if index == 6:
             self.sync_ai_paths()
             self.check_ai()

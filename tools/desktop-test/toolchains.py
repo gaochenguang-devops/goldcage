@@ -91,31 +91,31 @@ def click(control):
 
 
 with patch.object(tc, "download", fetch):
-    click(window.chain_buttons[first])
-    assert window.chain.current() == first
+    assert list(window.sdk_rows) == ["Node.js", "Go", "Python", "Java", "Maven"]
+    _, choice, action = window.sdk_rows["Node.js"]
+    click(action)
+    assert window.sdk.node.current() == first
+    choice.set_active_id(second)
     with patch("os.replace", side_effect=OSError("Simulated write failure")):
-        click(window.chain_buttons[second])
-    assert window.chain.current() == first and window.chain.previous() is None
-    assert "Simulated" in window.chain_status.get_text()
-    click(window.chain_buttons[second])
-    click(window.chain_back)
-    assert window.chain.current() == first
+        click(action)
+    assert window.sdk.node.current() == first and window.sdk.node.previous() is None
+    assert "Simulated" in window.sdk_status.get_text()
+    click(action)
+    assert choice.set_active_id("rollback")
+    click(action)
+    assert window.sdk.node.current() == first and choice.get_active_id() == first
+    assert choice.set_active_id("default")
+    click(action)
+    assert window.sdk.node.current() is None
+    assert choice.set_active_id(first)
+    with patch.object(tc, "download", side_effect=AssertionError("offline")):
+        click(action)
     window = window.switch_language()
-    assert window.heading.get_text() == "工具链" and first in window.chain_current.get_text()
+    assert window.heading.get_text() == "工具链" and first in window.sdk_rows["Node.js"][0].get_text()
     assert window.scroll.get_hadjustment().get_upper() <= window.scroll.get_hadjustment().get_page_size()
-with patch("subprocess.Popen") as start:
-    window.setup_system("Java JDK")
-    assert start.call_args.args[0][-2:] == ["Java JDK", "zh"]
-with tempfile.TemporaryDirectory() as temp:
-    root = Path(temp)
-    (root / "bin").mkdir()
-    (root / "bin/java").symlink_to("/bin/true")
-    assert tc.system_status("Java JDK", root)[1] == ["javac"]
-    assert tc.system_status("Python 3", root)[1] == ["python3", "pip3", "venv"]
-with patch("builtins.input", return_value="n"), patch("subprocess.run") as run:
-    tc.install_system("Go (Golang)", False)
-    run.assert_not_called()
-print("PASS Debian tool detection, terminal arguments and cancelled installation")
+print("PASS unified Node.js selection, default PATH and offline reactivation")
+with patch("os.access", return_value=False):
+    rejected(lambda: window.sdk.activate("Maven", "3.9.16"), "Activate Java before Maven")
 import studio_sdk as sdk
 import subprocess
 
@@ -162,6 +162,7 @@ assert sdk.SDK().values()["GOPROXY"] == literal
 result = subprocess.check_output(["bash", "-ec", """
 . /usr/local/bin/box-sdk-env
 test "$GOROOT/bin/go" = "$(command -v go)"
+test "$MAVEN_HOME/bin/mvn" = "$(command -v mvn)"
 test "$JAVA_HOME/bin/java" = "$(command -v java)"
 test "$GOPATH" = "/tmp/go folder"
 python3 --version

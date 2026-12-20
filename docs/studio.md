@@ -33,27 +33,21 @@
 
 ## 持久化工具链
 
-1. 按 `Ctrl + 8`，在顶部选择版本并点击「安装并启用」。首次下载需联网，每个版本安装前至少预留 1 GiB 空闲空间。界面左侧显示已启用版本，下拉框用于选择目标。
+1. 按 `Ctrl + 8`，在 Node.js、Go、Python、Java 或 Maven 一行选择版本并点击「安装并启用」。首次下载需联网，每个版本安装前至少预留 1 GiB 空闲空间。界面左侧显示已启用版本，下拉框用于选择目标。
 2. 打开新的 Bash 终端，运行 `go version`、`python3 -V`、`python3 -m pip -V` 或 `javac -version`。已有终端、进程和项目虚拟环境不会自动切换。切换 Python 后可按需新建虚拟环境。
-3. 在「环境变量」设置 GOPATH（绝对路径）、GOPROXY、PIP_INDEX_URL、JAVA_TOOL_OPTIONS。留空表示继承，按原文保存，不展开 `~` 和 `$HOME`，不要填写令牌。新 Bash 终端自动加载 PATH、GOROOT、JAVA_HOME。其他兼容 Shell 可手动执行 `. /usr/local/bin/box-sdk-env`。
+3. 在「环境变量」设置 GOPATH（绝对路径）、GOPROXY、PIP_INDEX_URL、JAVA_TOOL_OPTIONS。留空表示继承，按原文保存，不展开 `~` 和 `$HOME`，不要填写令牌。新 Bash 终端自动加载 PATH、GOROOT、JAVA_HOME、MAVEN_HOME。其他兼容 Shell 可手动执行 `. /usr/local/bin/box-sdk-env`。
 4. 已安装版本可断网切换。选择「默认 PATH」并切换可停止加载对应语言的托管版本，文件仍保留。系统工具区独立检测 Debian 的 /usr/bin，因此可能显示未安装。Maven 仍由 Debian 管理。
 
-版本、当前选择和环境配置保存在 `/config/.local/share/goldcage/sdk`。重建桌面时继续挂载同一个可写 /config，文件系统需支持符号链接和可执行权限。同架构复用已安装版本，跨架构需重新下载。各项目共用默认版本，项目工具或虚拟环境可自行覆盖。
+除 Node.js 外，版本、当前选择和环境配置保存在 `/config/.local/share/goldcage/sdk`。重建桌面时继续挂载同一个可写 /config，文件系统需支持符号链接和可执行权限。同架构复用已安装版本，跨架构需重新下载。各项目共用默认版本，项目工具或虚拟环境可自行覆盖。
 
-二进制版本与 SHA-256 固定在 [sdk.json](../desktop/root/usr/local/share/studio/sdk.json)。Go 使用 [Go 下载清单](https://go.dev/dl/?mode=json)，Python 使用 [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 的 CPython 独立发行包（校验清单来自 pbs-installer 2026.12.15），Java 使用 [Eclipse Temurin](https://adoptium.net/temurin/releases/) 的 HotSpot JDK。下载、解压或试运行失败时保持原选择。
-
-## 系统工具链
-
-按 `Ctrl + 8` 查看 Debian 系统命令（`/usr/bin`）。Go 检查 go 和 gofmt，Python 3 检查 python3、pip3 和虚拟环境支持，Java 检查 java 与 javac，Maven 检查 mvn。自定义 PATH 和项目虚拟环境可能使用不同版本。
-
-点击「开始安装」，确认包名后输入 y，再根据 APT 提示操作。安装需要联网并使用容器内 sudo。完成后点击「刷新」。重建容器后需重新安装。Python 项目可用 `/usr/bin/python3 -m venv .venv` 创建独立环境。
+Go、Python、Java 和 [Apache Maven](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/) 的二进制版本与 SHA-256 固定在 [sdk.json](../desktop/root/usr/local/share/studio/sdk.json)。Go 使用 [Go 下载清单](https://go.dev/dl/?mode=json)，Python 使用 [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 的 CPython 独立发行包（校验清单来自 pbs-installer 2026.12.15），Java 使用 [Eclipse Temurin](https://adoptium.net/temurin/releases/) 的 HotSpot JDK。下载、解压或试运行失败时保持原选择。
 
 ## Node.js 工具链
 
 1. 在「项目」选好工作目录，按 `Ctrl + 8` 打开 Toolchains。首次安装单个版本需联网，至少预留 350 MiB。安装是可选的，新镜像不会自动下载 Node.js。
 2. 点击「安装并启用」。工作台从 nodejs.org 下载指定版本的 Linux x64 或 ARM64 包，按镜像内的固定 SHA-256 校验值验证，在临时目录解压并执行 `node --version`。下载、校验、空间或运行检查失败时不切换。
 3. 点击「在终端启动」，运行 `node -v`、`npm -v`、`npx -v`。版本对同一桌面用户的所有项目生效。正在运行的程序仍使用启动时的版本，旧终端可重新打开。若使用自定义 shell，运行 `type -a node` 确认 PATH 中的命令优先级。
-4. 安装第二个版本后，可以点「回退」恢复上一次启用的版本，或直接切换已安装的版本。两个操作都无需联网。首次安装前的系统环境不属于可回退的托管版本。
+4. 安装第二个版本后，可以在版本下拉框选择「回退」并确认恢复上一次启用的版本，或直接切换已安装的版本。两个操作都无需联网。首次安装前的系统环境不属于可回退的托管版本。
 
 安装文件位于 `~/.local/share/goldcage/node/<架构>/versions/`。三个入口通过 `~/.local/bin` 下的链接共用一个原子切换的指针。若该目录已有用户创建的 node、npm 或 npx，安装停止并保留原文件。工具链管理不会改写系统目录。保留配置卷即可跨容器重建使用，切换架构需要重新安装。
 
@@ -146,7 +140,7 @@ bash tools/desktop-test/isolate.sh bash tools/desktop-test/smoke.sh
 | `Esc` | 关闭搜索框，回到工作台后再次按下关闭工作台 |
 | `Ctrl + 6` | 查看随镜像提供的更新记录 |
 | `Ctrl + 7` | 打开 AI 工具面板 |
-| `Ctrl + 8` | 管理持久化、系统和 Node.js 工具链 |
+| `Ctrl + 8` | 管理五种持久化工具链 |
 | `Ctrl + 9` | 打开系统监控 |
 | `Ctrl + 1` 到 `Ctrl + 5` | 依次打开工作台、项目、本地服务、更新中心、桌面设置 |
 

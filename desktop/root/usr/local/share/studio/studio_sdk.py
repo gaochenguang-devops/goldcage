@@ -10,10 +10,11 @@ import subprocess
 import tarfile
 import tempfile
 
-from studio_toolchains import ARCH, ToolError
+from studio_toolchains import ARCH, ToolError, Manager, VERSIONS
 
 CATALOG = json.loads(Path(__file__).with_name("sdk.json").read_text())
-COMMANDS = {"Go": ("go", "gofmt"), "Python": ("python3", "pip3"), "Java": ("java", "javac")}
+TOOLS = {"Node.js": VERSIONS, **CATALOG}
+COMMANDS = {"Maven": ("mvn",), "Go": ("go", "gofmt"), "Python": ("python3", "pip3"), "Java": ("java", "javac")}
 VARIABLES = ("GOPATH", "GOPROXY", "PIP_INDEX_URL", "JAVA_TOOL_OPTIONS")
 
 
@@ -27,14 +28,17 @@ def fetch(url, path):
         raise ToolError("Download failed") from exc
 
 
-def verify(folder, language, version):
+def verify(folder, language, version, java_home=None):
     commands = COMMANDS[language]
     if not all(os.access(folder / "bin" / name, os.X_OK) for name in commands):
         raise ToolError("Incomplete installation")
-    args = {"Go": ["version"], "Java": ["-version"], "Python": ["-I", "--version"]}
+    env = {"PATH": "/usr/bin:/bin", "GOTOOLCHAIN": "local"}
+    if java_home:
+        env["JAVA_HOME"] = str(java_home)
+    args = {"Maven": ["-v"], "Go": ["version"], "Java": ["-version"], "Python": ["-I", "--version"]}
     try:
         output = subprocess.check_output([folder / "bin" / commands[0], *args[language]],
-                                         cwd="/", env={"PATH": "/usr/bin:/bin", "GOTOOLCHAIN": "local"},
+                                         cwd="/", env=env,
                                          stderr=subprocess.STDOUT, timeout=15, text=True)
     except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
         raise ToolError("Runtime verification failed") from exc
@@ -45,6 +49,7 @@ def verify(folder, language, version):
 
 class SDK:
     def __init__(self, home=None):
+        self.node = Manager(home)
         self.base = (home or Path.home()) / ".local/share/goldcage/sdk"
         self.root = self.base / (ARCH or "unsupported")
         self.env = self.base / "environment"
@@ -71,7 +76,21 @@ class SDK:
             path.write_text("".join(lines))
             os.replace(path, self.env)
 
+    def installed(self, lang, version):
+        base = self.node.versions if lang == "Node.js" else self.root / lang
+        return (base / version).is_dir()
+
+    def java_home(self):
+        java = self.root / "Java/active"
+        if os.access(java / "bin/java", os.X_OK):
+            return java
+        if not os.access("/usr/bin/java", os.X_OK):
+            raise ToolError("Activate Java before Maven")
+        return None
+
     def active(self, lang):
+        if lang == "Node.js":
+            return self.node.current()
         link = self.root / lang / "active"
         if not link.is_symlink():
             return None
@@ -80,6 +99,10 @@ class SDK:
     def activate(self, lang, version):
         if not ARCH:
             raise ToolError("Unsupported architecture")
+        if lang == "Node.js":
+            if version == "rollback":
+                return self.node.rollback()
+            return self.node.deactivate() if version is None else self.node.activate(version)
         if lang not in CATALOG or version is not None and version not in CATALOG[lang]:
             raise ToolError("Invalid version")
         root = self.root / lang
@@ -93,6 +116,7 @@ class SDK:
                 if (root / "active").is_symlink():
                     (root / "active").unlink()
                 return
+            java = self.java_home() if lang == "Maven" else None
             folder = root / version
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 work = Path(tmp)
@@ -115,10 +139,10 @@ class SDK:
                     dirs = list(unpack.iterdir())
                     if len(dirs) != 1 or dirs[0].is_symlink() or not dirs[0].is_dir():
                         raise ToolError("Invalid archive")
-                    verify(dirs[0], lang, version)
+                    verify(dirs[0], lang, version, java)
                     dirs[0].rename(folder)
                 else:
-                    verify(folder, lang, version)
+                    verify(folder, lang, version, java)
                 pending = work / "next"
                 pending.symlink_to(version)
                 os.replace(pending, root / "active")

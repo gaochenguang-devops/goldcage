@@ -1,5 +1,10 @@
 # Release notes
 
+## v2.11.0 · 2026-12-19
+
+- Manage Node.js, Go, Python, Java and Maven in one list. The duplicate system installer is gone. Existing Node.js versions remain available with rollback in the version menu.
+- Install verified Maven 3.9.16 and 3.9.15 binaries, switch offline and reuse MAVEN_HOME after rebuilding.
+
 ## v2.10.0 · 2026-12-19
 
 - Select verified Go, Python and Java JDK binaries. Reuse /config after rebuilding and switch installed versions offline.
