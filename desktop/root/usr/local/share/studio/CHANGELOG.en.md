@@ -1,5 +1,10 @@
 # Release notes
 
+## v2.13.0 · 2026-12-19
+
+- Light mode uses sunrise, while Dark and Compact use the moonlit wallpaper. Login restores the selected mode and preserves custom workspace images.
+- Lighter overlays on the Studio window, sidebar and cards reveal more of the desktop in Light mode without changing your slider setting.
+
 ## v2.12.0 · 2026-12-19
 
 - Choose local branches and tags in Projects. Switching checks for pending changes and untracked files. Tags open in detached HEAD mode.

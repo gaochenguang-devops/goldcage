@@ -408,16 +408,18 @@ class Studio(Gtk.ApplicationWindow):
         composited = self.is_composited() and self.get_visual() == self.get_screen().get_rgba_visual()
         self.level_text.set_tooltip_text(None if composited else tr("Desktop compositing is disabled"))
         # Keep a small contrast veil at the clear end of the slider.
-        opacity = 1 - .85 * level / 100 if composited else 1
+        amount = level / 100 if composited else 0
+        # White overlays stack quickly. Let the backdrop show through earlier in day mode.
+        opacity = 1 - .85 * (amount ** .58 if self.light else amount)
         solid = max(0, 1 - level / 50)
         tint = min(1, (100 - level) / 50)
         base = "248,251,255" if self.light else "18,30,49"
         rail = "255,255,255" if self.light else "9,19,38"
-        start, end = (("255,255,255", .68), ("255,255,255", .33)) if self.light else (
+        start, end = (("255,255,255", .24), ("229,243,255", .06)) if self.light else (
             ("202,226,255", .13), ("128,158,204", .055))
         # Back controls separately so a high-contrast wallpaper cannot hide labels.
-        alpha = max(.62 if self.light else .40, solid)
-        surface = max(.56 if self.light else .32, solid)
+        alpha = max(.32 if self.light else .40, solid)
+        surface = max(.27 if self.light else .32, solid)
         glow = "white" if self.light else "black"
         css = f"""
         #studio {{background:rgba({base},{opacity:.4f});}}
@@ -436,7 +438,7 @@ class Studio(Gtk.ApplicationWindow):
     def options(self):
         page = row(8, True)
         page.add(label("Appearance", "title"))
-        page.add(label("Changes apply to Studio, panels and GTK apps. Your wallpaper stays the same.", "small"))
+        page.add(label("Built-in wallpapers follow the theme. Custom wallpapers stay in place.", "small"))
         self.presets = {}
         self.mode_checks = {}
         cards = row(10, homogeneous=True)

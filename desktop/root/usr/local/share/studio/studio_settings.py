@@ -63,6 +63,27 @@ DESKTOP_BEHAVIOR = {
 }
 
 
+DAWN = "/usr/local/share/studio/dawn.png"
+MOON = "/usr/share/backgrounds/desktop/moonlit-goldcage.png"
+
+
+def wallpaper_changes(mode):
+    # XFCE owns the monitor and workspace names. Respect per-workspace overrides.
+    channel = "xfce4-desktop"
+    target = DAWN if mode == "day" else MOON
+    if not Path(target).is_file():
+        return {}
+    try:
+        values = xfconf("GetAllProperties", "(ss)", channel, "/backdrop").unpack()[0]
+    except GLib.Error as exc:
+        if Gio.DBusError.get_remote_error(exc) in ("org.xfce.Xfconf.Error.PropertyNotFound",
+                                                   "org.xfce.Xfconf.Error.ChannelNotFound"):
+            return {}
+        raise
+    return {(channel, key, "string"): target for key, value in values.items()
+            if key.endswith("/last-image") and value in (DAWN, MOON) and value != target}
+
+
 def settings(mode):
     swift = mode == "swift"
     dark = mode != "day"
@@ -159,6 +180,7 @@ def apply(action):
             data["native_version"] = 2
         elif action in MODES:
             changes = settings(action)
+            changes.update(wallpaper_changes(action))
             data["mode"] = action
         elif action == "focus":
             original = keys.get("|".join(ICONS), {}).get("before")

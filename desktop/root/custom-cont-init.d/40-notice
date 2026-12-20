@@ -7,7 +7,7 @@ APP="$H/.local/share/applications/about-this-desktop.desktop"
 
 rm -f "$DESK_FILE" "$APP" "$H/Desktop/about-this-desktop.desktop" /etc/profile.d/zz-notice.sh
 WEB=/usr/share/selkies/web-fixed
-WALL_EXEC="/usr/local/bin/box-wallpaper /usr/share/backgrounds/desktop/moonlit-goldcage.png"
+WALL_EXEC="/usr/local/bin/box-wallpaper"
 mkdir -p "$H/.config/autostart"
 cat > "$AUTOSTART" <<EOS
 [Desktop Entry]

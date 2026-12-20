@@ -61,3 +61,23 @@ assert s.read(bg) == "#123456"
 s.apply("dusk")
 assert s.read(bg) == "#123456"
 print("PASS custom terminal palette retained")
+
+import subprocess
+subprocess.run(["box-wallpaper", "--force", s.MOON], check=True)
+images = [("xfce4-desktop", prop, "string")
+          for prop in s.xfconf("GetAllProperties", "(ss)", "xfce4-desktop", "/backdrop").unpack()[0]
+          if prop.endswith("/last-image")]
+assert len(images) >= 4
+custom = "/usr/share/backgrounds/desktop/personal.png"
+s.write(images[0], custom)
+s.apply("day")
+assert s.read(images[0]) == custom
+assert all(s.read(k) == s.DAWN for k in images[1:])
+s.write(images[1], s.MOON)
+subprocess.run(["box-wallpaper"], check=True)
+assert s.read(images[0]) == custom and s.read(images[1]) == s.DAWN
+for mode, expected in [("dusk", s.MOON), ("day", s.DAWN), ("swift", s.MOON)]:
+    s.apply(mode)
+    assert all(s.read(k) == expected for k in images[1:])
+    assert s.read(images[0]) == custom
+print("PASS theme wallpapers, login persistence and per-workspace custom images")

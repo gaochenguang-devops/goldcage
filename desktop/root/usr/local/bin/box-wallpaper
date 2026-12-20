@@ -3,7 +3,17 @@
 #   box-wallpaper IMG          只在用户没有自己换过壁纸时设置（未设置、XFCE 默认壁纸或本项目的壁纸）
 #   box-wallpaper --force IMG  每次都设置
 FORCE=0; [ "${1:-}" = "--force" ] && { FORCE=1; shift; }
-IMG="${1:-/usr/share/backgrounds/desktop/moonlit-goldcage.png}"
+NIGHT=/usr/share/backgrounds/desktop/moonlit-goldcage.png
+DAY=/usr/local/share/studio/dawn.png
+IMG="${1:-$NIGHT}"
+if [ -z "${1:-}" ] && [ -r "$DAY" ] && /usr/bin/python3 -I -c '
+import json, sys
+from pathlib import Path
+state = Path.home() / ".local/state/goldcage-studio/state.json"
+sys.exit(not (state.exists() and json.loads(state.read_text()).get("mode") == "day"))
+' 2>/dev/null; then
+  IMG=$DAY
+fi
 [ -r "$IMG" ] || exit 0
 mons=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -18,7 +28,7 @@ for m in $mons; do
     cur="$(xfconf-query -c xfce4-desktop -p "$base/last-image" 2>/dev/null)"
     if [ "$FORCE" = 0 ] && [ -n "$cur" ]; then
       case "$cur" in
-        /usr/share/backgrounds/xfce/*|/usr/share/backgrounds/desktop/*|/usr/local/share/notice/*) ;;
+        /usr/share/backgrounds/xfce/*|"$NIGHT"|"$DAY"|/usr/local/share/notice/*) ;;
         *) continue ;;   # 用户自己换过壁纸，保留
       esac
     fi

@@ -107,7 +107,7 @@ ZH = {
     "Cannot read repository. Run git status for details.": "无法读取仓库，请在终端运行 git status 查看原因",
     "Cannot read worktrees": "无法读取工作树",
     "Cannot run Git. Check installation and permissions.": "无法运行 Git，请检查安装和目录权限",
-    "Changes apply to Studio, panels and GTK apps. Your wallpaper stays the same.": "工作台、系统面板和支持 GTK 主题的窗口即时切换，保留壁纸和个人终端配色。",
+    "Built-in wallpapers follow the theme. Custom wallpapers stay in place.": "内置壁纸随主题切换，保留你自行设置的壁纸。",
     "Chat": "对话",
     "Check tools": "检查开发工具",
     "Checks cover Codex and VS Code. Claude and browser updates run together.": "检查仅查询 Codex 和 VS Code。Claude 与浏览器使用原版组合更新脚本。",

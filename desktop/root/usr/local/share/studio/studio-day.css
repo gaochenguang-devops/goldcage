@@ -37,7 +37,7 @@
 #studio .mint progress {background:#20977e;}
 #studio .lilac progress {background:#8967c4;}
 #studio scrollbar slider {background:#a6b9d0;}
-#studio .hero {background-color:#fff6e6;background-image:linear-gradient(to right,#fff6e6 0%,#fff6e6 28%,rgba(255,246,230,.88) 41%,rgba(255,246,230,.04) 77%),url("dawn.png");border-color:#e3dacc;}
+#studio .hero {background:linear-gradient(105deg,rgba(255,248,232,.87),rgba(255,241,218,.65) 37%,rgba(255,222,194,.18) 73%,rgba(235,244,255,.1));border-color:rgba(255,255,255,.63);}
 #studio .hero .clock {color:#172f50;}
 #studio .hero .date {color:#68441e;}
 #studio .toolbar {background:#fff;border-color:#dce5f1;}
@@ -50,16 +50,16 @@
 }
 #studio .sidebar, #studio .toolbar, #studio .status {
   background:rgba(255,255,255,.44);
-  border-color:rgba(255,255,255,.76);
+  border-color:rgba(255,255,255,.48);
 }
 #studio .meters, #studio button {
   background:linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.33));
-  border-color:rgba(255,255,255,.82);
-  box-shadow:inset 0 1px rgba(255,255,255,.56),0 3px 9px rgba(43,66,122,.09);
+  border-color:rgba(255,255,255,.57);
+  box-shadow:inset 0 1px rgba(255,255,255,.28),0 3px 9px rgba(43,66,122,.09);
 }
-#studio button:hover {background:rgba(255,255,255,.84);border-color:#83a6d9;}
+#studio button:hover {background:rgba(255,255,255,.68);border-color:#83a6d9;}
 #studio button.tab.active, #studio button.selected {
-  background:rgba(199,226,255,.68);border-color:#6497d4;
+  background:rgba(199,226,255,.52);border-color:#6497d4;
 }
-#studio .muted, #studio .key {color:#435671;}
+#studio .muted, #studio .key {color:#293f5b;}
 #studio button:focus {border-color:#24589c;}

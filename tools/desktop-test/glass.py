@@ -40,6 +40,20 @@ for value in (0, 50, 100):
     reds.append(pix.get_pixels()[0])
 assert reds[0] < 40 and reds[0] < reds[1] < reds[2] and reds[2] > 180, reds
 print("PASS composited backdrop at 0/50/100 and workspace scroll disabled", reds)
+window.toggle_theme()
+tick()
+assert window.light
+greens = []
+for value in (0, 50, 100):
+    window.glass.set_value(value)
+    tick()
+    x, y = window.get_position()
+    pix = Gdk.pixbuf_get_from_window(window.get_screen().get_root_window(), x+420, y+680, 1, 1)
+    greens.append(pix.get_pixels()[1])
+assert greens[0] > 235 and 70 < greens[1] < 125 and greens[2] < 55, greens
+print("PASS daylight compositing at 0/50/100", greens)
+window.toggle_theme()
+tick()
 window.page(2)
 selected = window.paths.get_active_id()
 window = window.switch_language()

@@ -37,3 +37,5 @@
 `studio-monitor.png` 来自 v2.8.0 的隔离测试容器，限额为 2 核、1 GiB，采样期间运行了短时 CPU 负载。
 
 `studio-git-refs.png` 为 v2.12.0 隔离测试仓库 Git-Playground，当前分支为 main，已选中标签 v1.0，尚未检出。
+
+`studio-daylight.png` 为 v2.13.0 隔离 XFCE 桌面实测截图，使用日出壁纸和 50% 透明度。
