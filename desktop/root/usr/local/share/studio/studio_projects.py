@@ -97,7 +97,56 @@ def worktrees(path):
     return result
 
 
-def add_tree(path, branch, directory):
+def references(path):
+    """Return local branches and commit tags, preserving the full namespace."""
+    data = _git(path, "for-each-ref", "--sort=-version:refname",
+                "--format=%(refname)%09%(objecttype)%09%(*objecttype)%09%(HEAD)",
+                "refs/heads", "refs/tags")
+    current, branches, tags = None, [], []
+    for line in data.split("\n"):
+        if not line:
+            continue
+        ref, kind, peeled, head = line.split("\t")
+        if kind != "commit" and peeled != "commit":
+            continue
+        if ref.startswith("refs/heads/"):
+            branches.append(ref)
+            if head == "*":
+                current = ref
+        else:
+            tags.append(ref)
+    return current, branches + tags
+
+
+def _commit(path, ref):
+    if ref != "HEAD":
+        if not ref.startswith(("refs/heads/", "refs/tags/")):
+            raise ValueError(tr("Invalid Git reference"))
+        _git(path, "check-ref-format", ref)
+    return _git(path, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+
+
+def switch_ref(path, ref):
+    if not ref or ref == "HEAD":
+        raise ValueError(tr("Invalid Git reference"))
+    commit = _commit(path, ref)
+    if _git(path, "status", "--porcelain", "-z", "--untracked-files=normal",
+            "--ignore-submodules=none"):
+        raise ValueError(tr("Commit or stash changes and untracked files, or create a worktree."))
+    args = ["switch", "--no-guess", "--no-overwrite-ignore"]
+    if ref.startswith("refs/tags/"):
+        args.extend(["--detach", commit])
+    else:
+        name = ref[len("refs/heads/"):]
+        if name.startswith("-") or name == "HEAD":
+            raise ValueError(tr("Invalid Git branch name"))
+        if any(branch == name for _, branch in worktrees(path)):
+            raise ValueError(tr("Branch already open. Select its worktree instead."))
+        args.extend(["--", name])
+    _git(path, *args, timeout=120)
+
+
+def add_tree(path, branch, directory, start="HEAD"):
     if not branch or branch.startswith("-") or branch.startswith("@{"):
         raise ValueError(tr("Enter a branch name such as feature/demo"))
     try:
@@ -117,8 +166,10 @@ def add_tree(path, branch, directory):
     if _git(path, "branch", "--list", branch).strip():
         raise ValueError(tr("Branch exists. Choose another name or switch worktrees."))
     try:
-        commit = _git(path, "rev-parse", "--verify", "HEAD^{commit}").strip()
+        commit = _commit(path, start)
     except ValueError:
+        if start != "HEAD":
+            raise
         raise ValueError(tr("Create a commit before adding a worktree.")) from None
     _git(path, "worktree", "add", "-b", branch, "--", str(target), commit, timeout=120)
     return str(target)

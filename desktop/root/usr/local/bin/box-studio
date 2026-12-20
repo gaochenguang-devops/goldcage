@@ -573,6 +573,17 @@ class Studio(Gtk.ApplicationWindow):
         status.add(button("Refresh", self.project_changed))
         page.add(status)
         self.tree_busy = False
+        ref_line = row()
+        ref_line.add(label("Branch / Tag", "small"))
+        self.ref_choice = shell.Choice()
+        fill(ref_line, self.ref_choice)
+        self.ref_switch = button("Switch branch", self.switch_ref)
+        self.ref_choice.connect("changed", lambda _: self.ref_changed())
+        ref_line.add(self.ref_switch)
+        page.add(ref_line)
+        self.ref_hint = label("", "muted")
+        self.ref_hint.set_line_wrap(True)
+        page.add(self.ref_hint)
         tree_line = row()
         tree_line.add(label("Git worktrees", "small"))
         self.tree_paths = shell.Choice()
@@ -657,6 +668,8 @@ class Studio(Gtk.ApplicationWindow):
             self.sync_ai_paths()
         if self.stack.get_visible_child_name() not in ("0", "2"):
             return
+        self.populate_refs()
+        read_refs = self.stack.get_visible_child_name() == "2"
         self.populate_trees([])
         self.project_summary.set_text(path or tr("Select project"))
         cards = self.project_cards(path, self.stack.get_visible_child_name() == "0")
@@ -669,10 +682,11 @@ class Studio(Gtk.ApplicationWindow):
                 cards[directory].set_tooltip_text(text)
             return False
 
-        def show(text, trees):
+        def show(text, trees, refs):
             if revision == self.revision and self.get_mapped():
                 show_card(path, text)
                 self.populate_trees(trees)
+                self.populate_refs(*refs)
                 self.project_summary.set_text(f"{Path(path).name or path}  ·  {text}" if path else tr("Select project"))
                 self.project_summary.set_tooltip_text(path)
                 self.git_state.set_text(text)
@@ -686,7 +700,12 @@ class Studio(Gtk.ApplicationWindow):
             except (OSError, ValueError):
                 trees = []
                 text += " · Cannot read worktrees"
-            GLib.idle_add(show, text, trees)
+            try:
+                refs = projects.references(path) if read_refs and trees else (None, [])
+            except (OSError, ValueError):
+                refs = (None, [])
+                text += " · " + tr("Cannot read branches and tags")
+            GLib.idle_add(show, text, trees, refs)
             for directory in cards:
                 if revision != self.revision:
                     break
@@ -699,6 +718,55 @@ class Studio(Gtk.ApplicationWindow):
             return False
 
         GLib.timeout_add(150, start)
+
+    def populate_refs(self, current=None, refs=()):
+        self.ref_current = current or "HEAD"
+        self.ref_choice.remove_all()
+        if refs:
+            if not current:
+                self.ref_choice.append("HEAD", tr("Current commit"))
+            for ref in refs:
+                kind = "Branch" if ref.startswith("refs/heads/") else "Tag"
+                self.ref_choice.append(ref, tr(kind) + " · " + ref.split("/", 2)[2])
+            self.ref_choice.set_active_id(self.ref_current)
+        self.ref_choice.set_sensitive(bool(refs))
+        self.ref_changed()
+
+    def ref_changed(self):
+        ref = self.ref_choice.get_active_id()
+        self.ref_switch.set_sensitive(bool(ref) and ref != self.ref_current and not self.tree_busy)
+        is_tag = ref and ref.startswith("refs/tags/")
+        self.ref_switch.get_child().set_text(tr("Check out tag" if is_tag else "Switch branch"))
+        self.ref_hint.set_text(tr("Tags open in detached HEAD. Use a new worktree to develop."
+                                  if is_tag else "Switch here or create a separate folder from the selection."))
+
+    def switch_ref(self):
+        source = self.paths.get_active_id()
+        ref = self.ref_choice.get_active_id()
+        if not source or not ref or self.tree_busy or ref == self.ref_current:
+            return
+        self.tree_busy = True
+        self.ref_switch.set_sensitive(False)
+        self.new_tree.set_sensitive(False)
+        self.note(tr("Switching Git version…"))
+
+        def done(error):
+            self.tree_busy = False
+            self.new_tree.set_sensitive(self.tree_paths.get_sensitive())
+            self.ref_changed()
+            if self.paths.get_active_id() == source:
+                self.project_changed()
+            self.note(error or tr("Git version switched") + " · " + ref.split("/", 2)[2], bool(error))
+
+        def work():
+            try:
+                projects.switch_ref(source, ref)
+            except (OSError, ValueError) as exc:
+                GLib.idle_add(done, str(exc))
+            else:
+                GLib.idle_add(done, None)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def populate_trees(self, items):
         self.tree_paths.remove_all()
@@ -724,13 +792,19 @@ class Studio(Gtk.ApplicationWindow):
         source = self.paths.get_active_id()
         if not source or self.tree_busy:
             return
+        start = self.ref_choice.get_active_id() or "HEAD"
         dialog = Gtk.Dialog(title=tr("New worktree"), transient_for=self, modal=True)
         dialog.set_name("studio")
         dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Create and open"), Gtk.ResponseType.OK)
         box = dialog.get_content_area()
         box.set_border_width(18)
         box.set_spacing(10)
-        box.add(label("Branch from HEAD. Local changes stay in the original folder.", "small"))
+        base = label(tr("Start from") + " · " + start, "gold")
+        base.set_max_width_chars(55)
+        base.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        base.set_tooltip_text(start)
+        box.add(base)
+        box.add(label("Uncommitted changes stay in the original folder.", "small"))
         box.add(label("New branch", "gold"))
         branch = Gtk.Entry(placeholder_text="feature/demo")
         box.add(branch)
@@ -758,10 +832,12 @@ class Studio(Gtk.ApplicationWindow):
             return
         self.tree_busy = True
         self.new_tree.set_sensitive(False)
+        self.ref_changed()
         self.note(tr("Creating worktree…"))
 
         def done(result, error):
             self.tree_busy = False
+            self.ref_changed()
             self.new_tree.set_sensitive(self.tree_paths.get_sensitive())
             if error:
                 self.note(error, True)
@@ -774,7 +850,7 @@ class Studio(Gtk.ApplicationWindow):
 
         def create():
             try:
-                result = projects.add_tree(source, name, target)
+                result = projects.add_tree(source, name, target, start)
             except (OSError, ValueError, RuntimeError) as exc:
                 GLib.idle_add(done, None, str(exc))
             else:

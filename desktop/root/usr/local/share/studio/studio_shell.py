@@ -6,7 +6,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, GObject, Gtk, Pango
 PAGES = (
     ("Dashboard", "dashboard", "home dashboard"),
     ("Settings", "settings", "settings theme"),
-    ("Projects", "projects", "projects git worktree"),
+    ("Projects", "projects", "projects git branch tag worktree 分支 标签 工作树"),
     ("Updates", "updates", "updates"),
     ("Local services", "services", "ports services tcp"),
     ("Release notes", "history", "changelog releases history"),

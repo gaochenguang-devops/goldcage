@@ -1,5 +1,10 @@
 # Release notes
 
+## v2.12.0 · 2026-12-19
+
+- Choose local branches and tags in Projects. Switching checks for pending changes and untracked files. Tags open in detached HEAD mode.
+- Create a separate worktree from the selected branch or tag while keeping local edits in the original folder.
+
 ## v2.11.1 · 2026-12-19
 
 - Node.js now uses sdk/architecture/Node.js/version. Startup migrates existing versions offline, retaining the selection, rollback history and a compatibility link.

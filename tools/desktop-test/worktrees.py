@@ -52,3 +52,43 @@ reject("other", dest)
 assert file.read_text() == "unstaged" and git("status", "--porcelain") == before
 assert git("show", ":file") == b"staged"
 print("PASS worktree branch, path, unborn HEAD, linked directories and pending changes")
+
+from studio_projects import references, switch_ref
+
+
+def blocked(ref):
+    try:
+        switch_ref(str(repo), ref)
+    except ValueError:
+        return
+    raise AssertionError(ref)
+
+
+git("tag", "-a", "v1", "-m", "release")
+git("tag", "snapshot")
+git("branch", "snapshot")
+current, refs = references(repo)
+assert current == "refs/heads/main"
+assert {"refs/heads/snapshot", "refs/tags/snapshot", "refs/tags/v1"} <= set(refs)
+blocked("refs/tags/v1")
+assert git("status", "--porcelain") == before
+git("add", ".")
+git("commit", "-qm", "next")
+blocked("refs/heads/feature/demo")
+blocked("refs/tags/v1~1")
+blocked("--force")
+(repo / "untracked").touch()
+blocked("refs/heads/snapshot")
+(repo / "untracked").unlink()
+switch_ref(repo, "refs/heads/snapshot")
+assert git("branch", "--show-current").strip() == b"snapshot"
+switch_ref(repo, "refs/tags/v1")
+assert not git("branch", "--show-current").strip()
+assert file.read_text() == "original"
+switch_ref(repo, "refs/heads/main")
+assert file.read_text() == "unstaged"
+file.write_text("keep me")
+other = repo.parent / "tag worktree"
+add_tree(str(repo), "fix/v1", str(other), "refs/tags/v1")
+assert (other / "file").read_text() == "original" and file.read_text() == "keep me"
+print("PASS branch/tag selection, annotated tags, shared names, busy branches and dirty worktree safety")
