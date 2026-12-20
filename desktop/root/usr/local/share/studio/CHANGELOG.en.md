@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.13.1 · 2026-12-20
+
+- Restore theme switching for legacy moonlit wallpaper copies in /config/Pictures when they match the bundled image exactly.
+
 ## v2.13.0 · 2026-12-19
 
 - Light mode uses sunrise, while Dark and Compact use the moonlit wallpaper. Login restores the selected mode and preserves custom workspace images.

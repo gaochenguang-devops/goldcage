@@ -81,3 +81,18 @@ for mode, expected in [("dusk", s.MOON), ("day", s.DAWN), ("swift", s.MOON)]:
     assert all(s.read(k) == expected for k in images[1:])
     assert s.read(images[0]) == custom
 print("PASS theme wallpapers, login persistence and per-workspace custom images")
+
+# A legacy copy of the bundled wallpaper should continue to follow the theme.
+import tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as directory:
+    old = Path(directory) / "moonlit-goldcage.png"
+    old.write_bytes(Path(s.MOON).read_bytes())
+    s.LEGACY_MOON = str(old)
+    assert s.managed_wallpaper(str(old))
+    s.write(images[1], str(old))
+    s.apply("day")
+    assert s.read(images[1]) == s.DAWN
+    old.write_bytes(b"personal image")
+    assert not s.managed_wallpaper(str(old))
+print("PASS legacy moonlit copy and custom image protection")

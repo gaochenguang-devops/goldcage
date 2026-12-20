@@ -29,6 +29,8 @@ for m in $mons; do
     if [ "$FORCE" = 0 ] && [ -n "$cur" ]; then
       case "$cur" in
         /usr/share/backgrounds/xfce/*|"$NIGHT"|"$DAY"|/usr/local/share/notice/*) ;;
+        /config/Pictures/moonlit-goldcage.png)
+          cmp -s "$cur" "$NIGHT" || continue ;;
         *) continue ;;   # 用户自己换过壁纸，保留
       esac
     fi

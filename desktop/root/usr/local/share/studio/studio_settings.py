@@ -65,6 +65,21 @@ DESKTOP_BEHAVIOR = {
 
 DAWN = "/usr/local/share/studio/dawn.png"
 MOON = "/usr/share/backgrounds/desktop/moonlit-goldcage.png"
+LEGACY_MOON = "/config/Pictures/moonlit-goldcage.png"
+
+
+def managed_wallpaper(value):
+    if value in (DAWN, MOON):
+        return True
+    if value != LEGACY_MOON:
+        return False
+    try:
+        import hashlib
+        with Path(value).open("rb") as old, Path(MOON).open("rb") as current:
+            return hashlib.file_digest(old, "sha256").digest() == hashlib.file_digest(
+                current, "sha256").digest()
+    except OSError:
+        return False
 
 
 def wallpaper_changes(mode):
@@ -81,7 +96,7 @@ def wallpaper_changes(mode):
             return {}
         raise
     return {(channel, key, "string"): target for key, value in values.items()
-            if key.endswith("/last-image") and value in (DAWN, MOON) and value != target}
+            if key.endswith("/last-image") and managed_wallpaper(value) and value != target}
 
 
 def settings(mode):
