@@ -64,8 +64,56 @@ with tempfile.TemporaryDirectory() as tmp:
             manager.rollback()
         assert manager.current() == first and manager.previous() == second
         for cmd in tc.COMMANDS:
-            assert (manager.bin / cmd).resolve() == manager.versions / first / "bin" / cmd
+            assert (manager.bin / cmd).resolve() == manager.root / first / "bin" / cmd
 print("PASS Node checksums, space, command conflicts, atomic switching, persistence and offline rollback")
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp)
+    node = tc.Manager(home)
+    assert node.root == home / ".local/share/goldcage/sdk" / tc.ARCH / "Node.js"
+    old = node.legacy / "versions"
+    old.mkdir(parents=True)
+    for version in (first, second):
+        package = home / "fixture.tar.xz"
+        archive(package, version)
+        with tarfile.open(package) as tar:
+            tar.extractall(home, filter="data")
+        (home / tc.package(version)).rename(old / version)
+    alias = node.legacy / f"{first}_{second}"
+    alias.symlink_to(old / first)
+    (node.legacy / "active").symlink_to(alias.name)
+    node.bin.mkdir()
+    for cmd in tc.COMMANDS:
+        (node.bin / cmd).symlink_to(node.legacy / "active/bin" / cmd)
+    inode = (old / first / "bin/node").stat().st_ino
+    node.root.mkdir(parents=True)
+    rejected(node.migrate, "Node directory conflict")
+    node.root.rmdir()
+    npm = node.bin / "npm"
+    npm.unlink()
+    npm.write_text("personal")
+    rejected(node.migrate, "Existing command conflict")
+    assert npm.read_text() == "personal" and not old.is_symlink()
+    npm.unlink()
+    with patch("os.replace", side_effect=OSError("interrupted")):
+        try:
+            node.migrate()
+        except OSError:
+            pass
+    assert (node.root / ".node-migration").is_file()
+    node.migrate()
+    node.migrate()
+    assert node.current() == first and node.previous() == second
+    assert os.readlink(node.active) == first
+    assert (old / first / "bin/node").stat().st_ino == inode
+    assert (node.root / first / "bin/node").stat().st_ino == inode
+    with patch.object(tc, "download", side_effect=AssertionError("offline")):
+        node.rollback()
+        node.migrate()
+        assert node.current() == second and node.previous() == first
+        for cmd in tc.COMMANDS:
+            assert (node.bin / cmd).resolve() == node.root / second / "bin" / cmd
+print("PASS Node.js migration, conflict protection, interruption, idempotence and offline rollback")
 
 # Use the same local test packages to exercise the GTK buttons in an isolated HOME.
 import runpy

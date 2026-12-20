@@ -25,6 +25,8 @@ for dir in .config .local .local/share .local/state Desktop .config/autostart; d
   chown -h "$U:$U" "$H/$dir"
 done
 chown -h "$U:$U" "$H/.bashrc" "$H/.profile"
+# Migrate user-owned runtimes before the first terminal opens.
+/command/s6-setuidgid "$U" env HOME="$H" /usr/bin/python3 -I /usr/local/share/studio/studio_toolchains.py || echo "[init] Node.js 目录迁移未完成，请检查工具链页面"
 # 3) 启动器：Chrome / Claude 桌面版在容器里需要 --no-sandbox（隔离由容器负责）
 /usr/local/bin/box-launchers || echo "[init] 启动器生成失败，请运行 box-launchers 检查权限" >&2
 /command/s6-setuidgid "$U" env HOME="$H" /usr/bin/python3 /usr/local/share/studio/desktop_refresh.py || echo "[init] 桌面刷新菜单添加失败" >&2

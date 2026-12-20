@@ -2,6 +2,7 @@
 language = "en"
 
 ZH = {
+    "Node directory conflict": "Node.js 新旧目录冲突，请检查安装目录",
     "Node.js includes npm and npx. Activate Java before using Maven.": "Node.js 包含 npm 和 npx。使用 Maven 前请先启用 Java。",
     "Activate Java before Maven": "请先启用 Java，再安装或切换 Maven。",
     "Persistent toolchains": "持久化工具链",

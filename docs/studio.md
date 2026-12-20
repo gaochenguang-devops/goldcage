@@ -38,7 +38,7 @@
 3. 在「环境变量」设置 GOPATH（绝对路径）、GOPROXY、PIP_INDEX_URL、JAVA_TOOL_OPTIONS。留空表示继承，按原文保存，不展开 `~` 和 `$HOME`，不要填写令牌。新 Bash 终端自动加载 PATH、GOROOT、JAVA_HOME、MAVEN_HOME。其他兼容 Shell 可手动执行 `. /usr/local/bin/box-sdk-env`。
 4. 已安装版本可断网切换。选择「默认 PATH」并切换可停止加载对应语言的托管版本，文件仍保留。系统工具区独立检测 Debian 的 /usr/bin，因此可能显示未安装。Maven 仍由 Debian 管理。
 
-除 Node.js 外，版本、当前选择和环境配置保存在 `/config/.local/share/goldcage/sdk`。重建桌面时继续挂载同一个可写 /config，文件系统需支持符号链接和可执行权限。同架构复用已安装版本，跨架构需重新下载。各项目共用默认版本，项目工具或虚拟环境可自行覆盖。
+五种工具的版本、当前选择和环境配置保存在 `/config/.local/share/goldcage/sdk`。重建桌面时继续挂载同一个可写 /config，文件系统需支持符号链接和可执行权限。同架构复用已安装版本，跨架构需重新下载。各项目共用默认版本，项目工具或虚拟环境可自行覆盖。
 
 Go、Python、Java 和 [Apache Maven](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/) 的二进制版本与 SHA-256 固定在 [sdk.json](../desktop/root/usr/local/share/studio/sdk.json)。Go 使用 [Go 下载清单](https://go.dev/dl/?mode=json)，Python 使用 [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 的 CPython 独立发行包（校验清单来自 pbs-installer 2026.12.15），Java 使用 [Eclipse Temurin](https://adoptium.net/temurin/releases/) 的 HotSpot JDK。下载、解压或试运行失败时保持原选择。
 
@@ -49,7 +49,7 @@ Go、Python、Java 和 [Apache Maven](https://repo.maven.apache.org/maven2/org/a
 3. 点击「在终端启动」，运行 `node -v`、`npm -v`、`npx -v`。版本对同一桌面用户的所有项目生效。正在运行的程序仍使用启动时的版本，旧终端可重新打开。若使用自定义 shell，运行 `type -a node` 确认 PATH 中的命令优先级。
 4. 安装第二个版本后，可以在版本下拉框选择「回退」并确认恢复上一次启用的版本，或直接切换已安装的版本。两个操作都无需联网。首次安装前的系统环境不属于可回退的托管版本。
 
-安装文件位于 `~/.local/share/goldcage/node/<架构>/versions/`。三个入口通过 `~/.local/bin` 下的链接共用一个原子切换的指针。若该目录已有用户创建的 node、npm 或 npx，安装停止并保留原文件。工具链管理不会改写系统目录。保留配置卷即可跨容器重建使用，切换架构需要重新安装。
+安装文件位于 `~/.local/share/goldcage/sdk/<架构>/Node.js/<版本>/`，与其他工具共用相同目录结构。升级时由桌面用户自动迁移，原来的 `node/<架构>/versions` 保留为兼容链接。若新旧目录同时存在或命令被用户文件占用，迁移会停止并提示冲突，不覆盖已有内容。三个入口通过 `~/.local/bin` 下的链接共用一个原子切换的指针。若该目录已有用户创建的 node、npm 或 npx，安装停止并保留原文件。工具链管理不会改写系统目录。保留配置卷即可跨容器重建使用，切换架构需要重新安装。
 
 ## AI 工具面板
 

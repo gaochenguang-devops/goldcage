@@ -58,9 +58,9 @@
 
 ## 原生桌面
 
-### v2.11.0 · 统一工具链
+### v2.11.1 · 统一工具链
 
-按 `Ctrl + 8`，在同一个列表中管理 Node.js、Go、Python、Java 和 Maven。左边显示当前版本，右边选择要安装或切换的版本。使用 Maven 前请先启用 Java。Node.js 沿用已有安装，回退选项在下拉框中。
+按 `Ctrl + 8`，在同一个列表中管理 Node.js、Go、Python、Java 和 Maven。左边显示当前版本，右边选择要安装或切换的版本。使用 Maven 前请先启用 Java。所有工具统一安装到 `~/.local/share/goldcage/sdk/<架构>/<工具>/<版本>/`。旧版 Node.js 自动迁移，保留当前版本和下拉框里的回退选项。
 
 ![工具链面板](docs/assets/studio-toolchains.png)
 

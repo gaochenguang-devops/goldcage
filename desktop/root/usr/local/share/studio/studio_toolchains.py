@@ -54,30 +54,109 @@ def verify_install(folder, version):
         raise ToolError("Node verification failed")
 
 
+def sdk_root(home=None):
+    return (home or Path.home()) / ".local/share/goldcage/sdk" / (ARCH or "unsupported")
+
+
 class Manager:
     def __init__(self, home=None):
         local = (home or Path.home()) / ".local"
         self.bin = local / "bin"
-        self.root = local / "share/goldcage/node" / (ARCH or "unsupported")
-        self.versions = self.root / "versions"
+        base = local / "share/goldcage"
+        self.legacy = base / "node" / (ARCH or "unsupported")
+        self.root = sdk_root(home) / "Node.js"
         self.active = self.root / "active"
 
+    def migrate(self):
+        """Move the old versions directory once; resume after an interrupted rename."""
+        old = self.legacy / "versions"
+        marker = ".node-migration"
+        if not ARCH or not self.legacy.is_dir():
+            return
+        if old.is_symlink() and old.readlink() == self.root and not (self.root / marker).exists():
+            return
+        if not os.path.lexists(old) and not (self.root / marker).exists():
+            return
+        with (self.legacy / "switch.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ToolError("Another switch is running") from exc
+            resume = (self.root / marker).is_file()
+            if not resume and (old.is_symlink() or os.path.lexists(self.root)):
+                raise ToolError("Node directory conflict")
+            source = self.root if resume else old
+            legacy_active = self.legacy / "active"
+            current = previous = None
+            if os.path.lexists(legacy_active):
+                if not legacy_active.is_symlink():
+                    raise ToolError("Invalid active link")
+                current, sep, previous = os.readlink(legacy_active).partition("_")
+                if not sep or current not in VERSIONS or (previous and previous not in VERSIONS):
+                    raise ToolError("Invalid active link")
+                if not (source / current / "bin/node").is_file():
+                    raise ToolError("Incomplete installation")
+            links = {}
+            for cmd in COMMANDS:
+                link = self.bin / cmd
+                target = self.active / "bin" / cmd
+                if link.is_symlink() and link.readlink() == legacy_active / "bin" / cmd:
+                    links[link] = target
+                elif current and not os.path.lexists(link):
+                    links[link] = target
+                elif os.path.lexists(link) and (not link.is_symlink() or link.readlink() != target):
+                    raise ToolError("Existing command conflict")
+            self.bin.mkdir(parents=True, exist_ok=True)
+            if not resume:
+                self.root.parent.mkdir(parents=True, exist_ok=True)
+                if any(os.path.lexists(old / item) for item in ("active", "lock")):
+                    raise ToolError("Node directory conflict")
+                (old / marker).touch()
+                old.rename(self.root)
+            if not os.path.lexists(old):
+                old.symlink_to(self.root)
+            elif not old.is_symlink() or old.readlink() != self.root:
+                raise ToolError("Node directory conflict")
+            if current:
+                self._select(current, previous)
+            with tempfile.TemporaryDirectory(dir=self.bin) as tmp:
+                for link, target in links.items():
+                    pending = Path(tmp) / link.name
+                    pending.symlink_to(target)
+                    os.replace(pending, link)
+            (self.root / marker).unlink()
+
     def _pair(self):
-        try:
-            target = os.readlink(self.active)
-        except FileNotFoundError:
+        if not os.path.lexists(self.active):
             return None, None
-        except OSError as exc:
-            raise ToolError("Invalid active link") from exc
-        current, _, previous = Path(target).name.partition("_")
-        if current not in VERSIONS or (previous and previous not in VERSIONS) or target != f"{current}_{previous}":
+        if not self.active.is_symlink() or os.readlink(self.active) not in VERSIONS:
             raise ToolError("Invalid active link")
-        return current, previous or None
+        current = os.readlink(self.active)
+        history = self.root / (".previous-" + current)
+        previous = os.readlink(history) if history.is_symlink() else None
+        if previous and previous not in VERSIONS:
+            raise ToolError("Invalid active link")
+        return current, previous
+
+    def _select(self, version, previous):
+        # Prepare history for the target before publishing its active link.
+        history = self.root / (".previous-" + version)
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            pending = Path(tmp) / "next"
+            if previous:
+                pending.symlink_to(previous)
+                os.replace(pending, history)
+            elif history.is_symlink():
+                history.unlink()
+            pending.symlink_to(version)
+            os.replace(pending, self.active)
 
     def current(self):
+        self.migrate()
         return self._pair()[0]
 
     def previous(self):
+        self.migrate()
         return self._pair()[1]
 
     def _install(self, version):
@@ -97,7 +176,7 @@ class Manager:
                 raise ToolError("Invalid archive") from exc
             folder = work / package(version)
             verify_install(folder, version)
-            folder.rename(self.versions / version)
+            folder.rename(self.root / version)
 
     def activate(self, version):
         self._change(version)
@@ -111,9 +190,10 @@ class Manager:
     def _change(self, requested, disable=False):
         if not ARCH:
             raise ToolError("Unsupported architecture")
-        self.versions.mkdir(parents=True, exist_ok=True)
+        self.migrate()
+        self.root.mkdir(parents=True, exist_ok=True)
         self.bin.mkdir(parents=True, exist_ok=True)
-        with (self.root / "switch.lock").open("a") as lock:
+        with (self.root / "lock").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
@@ -130,33 +210,27 @@ class Manager:
             for link, target in links.items():
                 if os.path.lexists(link) and (not link.is_symlink() or link.readlink() != target):
                     raise ToolError("Existing command conflict")
-            folder = self.versions / version
+            folder = self.root / version
             if folder.exists():
                 verify_install(folder, version)
             elif requested is None:
                 raise ToolError("Incomplete installation")
             else:
                 self._install(version)
-            # Each immutable alias encodes both versions. One rename commits the
-            # entire command set and rollback history, even after interruption.
             prior = previous if current == version else current
-            alias = self.root / f"{version}_{prior or ''}"
-            if not os.path.lexists(alias):
-                alias.symlink_to(folder)
-            if not alias.is_symlink() or alias.readlink() != folder:
-                raise ToolError("Invalid active link")
             created = []
             try:
                 for link, target in links.items():
                     if not link.is_symlink():
                         link.symlink_to(target)
                         created.append(link)
-                with tempfile.TemporaryDirectory(dir=self.root) as tmp:
-                    pending = Path(tmp) / "active"
-                    pending.symlink_to(alias.name)
-                    os.replace(pending, self.active)
+                self._select(version, prior)
             except OSError:
                 for link in created:
                     if link.is_symlink() and link.readlink() == links[link]:
                         link.unlink()
                 raise
+
+
+if __name__ == "__main__":
+    Manager().migrate()

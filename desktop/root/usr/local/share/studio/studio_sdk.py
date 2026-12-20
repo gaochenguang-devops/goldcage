@@ -10,7 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from studio_toolchains import ARCH, ToolError, Manager, VERSIONS
+from studio_toolchains import ARCH, ToolError, Manager, VERSIONS, sdk_root
 
 CATALOG = json.loads(Path(__file__).with_name("sdk.json").read_text())
 TOOLS = {"Node.js": VERSIONS, **CATALOG}
@@ -50,8 +50,8 @@ def verify(folder, language, version, java_home=None):
 class SDK:
     def __init__(self, home=None):
         self.node = Manager(home)
-        self.base = (home or Path.home()) / ".local/share/goldcage/sdk"
-        self.root = self.base / (ARCH or "unsupported")
+        self.root = sdk_root(home)
+        self.base = self.root.parent
         self.env = self.base / "environment"
 
     def values(self):
@@ -77,8 +77,7 @@ class SDK:
             os.replace(path, self.env)
 
     def installed(self, lang, version):
-        base = self.node.versions if lang == "Node.js" else self.root / lang
-        return (base / version).is_dir()
+        return (self.root / lang / version).is_dir()
 
     def java_home(self):
         java = self.root / "Java/active"

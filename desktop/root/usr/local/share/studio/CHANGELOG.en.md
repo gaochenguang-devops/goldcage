@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.11.1 · 2026-12-19
+
+- Node.js now uses sdk/architecture/Node.js/version. Startup migrates existing versions offline, retaining the selection, rollback history and a compatibility link.
+
 ## v2.11.0 · 2026-12-19
 
 - Manage Node.js, Go, Python, Java and Maven in one list. The duplicate system installer is gone. Existing Node.js versions remain available with rollback in the version menu.
