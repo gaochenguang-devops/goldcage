@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.18.0 · 2026-12-20
+
+- Search saved SSH connections, add or edit them in a dialog and confirm deletions. The list refreshes automatically. Open SSH or the SFTP browser directly from each row.
+
 ## v2.17.0 · 2026-12-20
 
 - Group servers, check SSH reachability, open terminal tabs, browse and transfer files over SFTP, and start local, remote or dynamic forwarding.

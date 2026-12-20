@@ -95,190 +95,195 @@ def panel(window, row, label, button, fill):
     import studio_remote as remote
     from studio_shell import Choice
 
-    page = row(7, True)
+    from gi.repository import Pango
+
+    page = row(12, True)
     profiles = {}
-    choices = Choice()
     top = row()
     fill(top, label("SSH connections", "title"))
     top.add(button("Refresh", lambda: refresh()))
-    top.add(button("New connection", lambda: refresh("new")))
+    top.add(button("New connection", lambda: editor(), "primary"))
     page.add(top)
-    selector = row()
+    filters = row()
     groups = Choice()
-    groups.set_size_request(154, -1)
-    selector.add(groups)
-    fill(selector, choices)
-    page.add(selector)
-    entries = {}
-    mode = Choice()
-    for key, title in MODES.items():
-        mode.append(key, tr(title))
-
-    def field(key, title, hint):
-        line = row()
-        caption = label(title, "small")
-        caption.set_size_request(148, -1)
-        line.add(caption)
-        control = mode if key == "mode" else Gtk.Entry(placeholder_text=tr(hint))
-        entries[key] = control
-        fill(line, control)
-        page.add(line)
-        return line
-
-    field("name", "Connection name", "Optional for quick connections")
-    field("group", "Group", "Optional group")
-    field("host", "Host or alias", "server.example.com")
-    field("user", "Username", "Use SSH config if empty")
-    field("port", "Port", "22")
-    field("mode", "Authentication", "")
-    key_line = field("key", "Private key", "~/.ssh/id_ed25519")
-    field("jump", "Jump host", "user@bastion:22")
+    groups.set_size_request(164, -1)
+    filters.add(groups)
+    search = Gtk.SearchEntry(placeholder_text=tr("Search connections"))
+    fill(filters, search)
+    page.add(filters)
     tabs = Gtk.CheckButton(label=tr("Open terminal in a new tab"))
     tabs.set_active(True)
-    options = row()
-    options.add(tabs)
-    page.add(options)
-    info = label("OpenSSH prompts for credentials. Passwords are never saved.", "muted")
-    info.set_line_wrap(True)
-    fill(options, info)
-    actions = row()
-    page.add(actions)
+    page.add(tabs)
     message = label("", "gold")
     message.set_line_wrap(True)
     page.add(message)
+    message.set_no_show_all(True)
+    message.connect("notify::label", lambda widget, _: widget.set_visible(bool(widget.get_text())))
+    cards = row(9, True)
+    page.add(cards)
 
-    def browse():
-        d = Gtk.FileChooserDialog(title=tr("Private key"), transient_for=window,
-                                  action=Gtk.FileChooserAction.OPEN)
-        d.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Open"), Gtk.ResponseType.OK)
-        d.set_show_hidden(True)
-        d.set_current_folder(str(CONFIG.parent if CONFIG.parent.is_dir() else Path.home()))
-        if d.run() == Gtk.ResponseType.OK:
-            entries["key"].set_text(d.get_filename())
-        d.destroy()
+    def editor(original=None):
+        d_editor = Gtk.Dialog(title=tr("Edit connection" if original else "New connection"),
+                              transient_for=window, modal=True)
+        d_editor.set_name("studio")
+        d_editor.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL,
+                             tr("Quick connection"), Gtk.ResponseType.APPLY,
+                             tr("Save"), Gtk.ResponseType.OK)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(min(560, max(260, window.get_size()[1] - 180)))
+        scroll.set_min_content_width(min(640, window.get_size()[0] - 60))
+        fill(d_editor.get_content_area(), scroll)
+        form = row(7, True)
+        form.set_border_width(15)
+        scroll.add(form)
+        entries = {}
+        mode = Choice()
+        for key, title in MODES.items():
+            mode.append(key, tr(title))
 
-    def values():
-        item = {key: control.get_text().strip() for key, control in entries.items() if key not in ("mode", "name")}
-        item["mode"] = mode.get_active_id()
-        if item["mode"] != "key":
-            item["key"] = ""
-        return item
+        def field(key, title, hint):
+            line = row()
+            caption = label(title, "small")
+            caption.set_size_request(148, -1)
+            line.add(caption)
+            control = mode if key == "mode" else Gtk.Entry(placeholder_text=tr(hint))
+            entries[key] = control
+            fill(line, control)
+            form.add(line)
+            return line
 
-    def selected(_):
-        ident = choices.get_active_id() or ""
-        saved = ident.startswith("p:")
-        item = profiles[ident[2:]] if saved else {}
+        field("name", "Connection name", "Optional for quick connections")
+        field("group", "Group", "Optional group")
+        field("host", "Host or alias", "server.example.com")
+        field("user", "Username", "Use SSH config if empty")
+        field("port", "Port", "22")
+        field("mode", "Authentication", "")
+        key_line = field("key", "Private key", "~/.ssh/id_ed25519")
+        field("jump", "Jump host", "user@bastion:22")
+
+        warning = label("", "gold")
+        warning.set_line_wrap(True)
+        d_editor.get_content_area().add(warning)
+
+        def browse():
+            d = Gtk.FileChooserDialog(title=tr("Private key"), transient_for=d_editor,
+                                      action=Gtk.FileChooserAction.OPEN)
+            d.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Open"), Gtk.ResponseType.OK)
+            d.set_show_hidden(True)
+            d.set_current_folder(str(CONFIG.parent if CONFIG.parent.is_dir() else Path.home()))
+            if d.run() == Gtk.ResponseType.OK:
+                entries["key"].set_text(d.get_filename())
+            d.destroy()
+
+        def values():
+            item = {key: control.get_text().strip() for key, control in entries.items() if key not in ("mode", "name")}
+            item["mode"] = mode.get_active_id()
+            if item["mode"] != "key":
+                item["key"] = ""
+            return item
+
+        key_line.add(button("Choose file", browse))
+        mode.connect("changed", lambda _: key_line.set_sensitive(mode.get_active_id() == "key"))
+        initial = profiles[original] if original else {}
+        group = groups.get_active_id() or ""
         for key, control in entries.items():
             if key != "mode":
-                control.set_text(item.get(key, ""))
-        if not saved and groups.get_active_id() not in (None, "*", "-"):
-            entries["group"].set_text(groups.get_active_id()[2:])
-        if saved:
-            entries["name"].set_text(ident[2:])
-        if ident.startswith("a:"):
-            entries["host"].set_text(ident[2:])
-        mode.set_active_id(item.get("mode", "auto"))
-        remove.set_sensitive(saved)
-        message.set_text("")
-
-    names = []
-
-    def refresh(target=None):
-        nonlocal profiles, names
+                control.set_text(initial.get(key, ""))
+        entries["name"].set_text(original or "")
+        if not original and group.startswith("g:"):
+            entries["group"].set_text(group[2:])
+        mode.set_active_id(initial.get("mode", "auto"))
         try:
-            profiles = load(PROFILE)
             names = aliases(CONFIG)
+            if names:
+                model = Gtk.ListStore(str)
+                for alias in names:
+                    model.append([alias])
+                completion = Gtk.EntryCompletion()
+                completion.set_model(model)
+                completion.set_text_column(0)
+                entries["host"].set_completion(completion)
         except (OSError, ValueError) as exc:
-            message.set_text(str(exc))
-            return
-        current = groups.get_active_id()
-        groups.remove_all()
-        groups.append("*", tr("All groups"))
-        groups.append("-", tr("Ungrouped"))
-        for name in sorted({p.get("group") for p in profiles.values() if p.get("group")}):
-            groups.append("g:" + name, name)
-        if target != "new" or not current or not groups.set_active_id(current):
-            groups.set_active(0)
-        if target:
-            choices.set_active_id(target)
-
-    def filter_group(_):
-        group = groups.get_active_id()
-        choices.remove_all()
-        choices.append("new", tr("Quick connection"))
-        for name in sorted(profiles):
-            value = profiles[name].get("group", "")
-            if group not in ("*", "g:" + value if value else "-"):
-                continue
-            choices.append("p:" + name, name + "  ·  " + profiles[name]["host"])
-        for name in names if group == "*" else ():
-            choices.append("a:" + name, "~/.ssh/config  ·  " + name)
-        choices.set_active(0)
-
-    def store(delete=False):
-        try:
-            data = load(PROFILE)
-            name = entries["name"].get_text().strip()
-            ident = choices.get_active_id() or ""
-            if delete:
-                name = ident[2:]
-                d = Gtk.MessageDialog(transient_for=window, modal=True, text=tr("Delete saved connection?"),
-                                      secondary_text=name)
-                d.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Delete"), Gtk.ResponseType.OK)
-                ok = d.run() == Gtk.ResponseType.OK
-                d.destroy()
-                if not ok:
-                    return
-                data.pop(name, None)
-            else:
-                if not name or (name in data and ident != "p:" + name):
-                    raise ValueError(tr("Enter a unique connection name."))
+            warning.set_text(str(exc))
+        form.add(label("OpenSSH prompts for credentials. Passwords are never saved.", "muted"))
+        d_editor.show_all()
+        while True:
+            response = d_editor.run()
+            if response not in (Gtk.ResponseType.OK, Gtk.ResponseType.APPLY):
+                break
+            try:
                 item = values()
-                command(item)
+                args = command(item)
+                if response == Gtk.ResponseType.APPLY:
+                    remote.launch(args, tabs.get_active())
+                    message.set_text(tr("Terminal opened"))
+                    break
+                name = entries["name"].get_text().strip()
+                data = load(PROFILE)
+                if not name or (name in data and name != original):
+                    raise ValueError(tr("Enter a unique connection name."))
+                if original:
+                    if data.get(original) != initial:
+                        raise ValueError(tr("Connection changed. Refresh and try again."))
+                    del data[original]
                 data[name] = item
-            save(PROFILE, data)
-            refresh(None if delete else "p:" + name)
-            message.set_text(tr("Done"))
-        except (OSError, ValueError, RuntimeError) as exc:
-            message.set_text(str(exc))
+                save(PROFILE, data)
+                search.set_text("")
+                refresh(item["group"])
+                break
+            except (OSError, ValueError, RuntimeError) as exc:
+                warning.set_text(str(exc))
+        d_editor.destroy()
 
-    def connect(sftp):
+    def delete(name, item):
+        dialog = Gtk.MessageDialog(transient_for=window, modal=True, text=tr("Delete saved connection?"),
+                                   secondary_text=name + " · " + item["host"])
+        dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Delete"), Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        confirmed = dialog.run() == Gtk.ResponseType.OK
+        dialog.destroy()
+        if confirmed:
+            try:
+                data = load(PROFILE)
+                if data.get(name) != item:
+                    raise ValueError(tr("Connection changed. Refresh and try again."))
+                del data[name]
+                save(PROFILE, data)
+                refresh()
+            except (ValueError, OSError) as exc:
+                message.set_text(str(exc))
+
+    def connect(item, files=False, cli=False):
         try:
-            args = command(values(), sftp)
-            remote.launch(args, tabs.get_active())
-            message.set_text(tr("Terminal opened"))
-        except (OSError, ValueError, RuntimeError) as exc:
+            args = command(item, cli)
+            if files:
+                remote.files(window, item, row, button, fill, label)
+            else:
+                remote.launch(args, tabs.get_active())
+                message.set_text(tr("Terminal opened"))
+        except (ValueError, RuntimeError, OSError) as exc:
             message.set_text(str(exc))
 
-    def check():
-        snapshot = values()
+    def check(item, test, status):
         test.set_sensitive(False)
-        message.set_text(tr("Checking…"))
+        status.set_text(tr("Checking…"))
 
         def finish(result):
-            test.set_sensitive(True)
-            if values() == snapshot:
-                message.set_text(result)
-            else:
-                message.set_text("")
+            if test.get_parent():
+                test.set_sensitive(True)
+                status.set_text(result)
+                status.set_tooltip_text(result)
 
         def worker():
             try:
-                result = remote.probe(snapshot)
+                result = remote.probe(item)
             except Exception as exc:
                 result = tr("Check failed") + " · " + str(exc)
             GLib.idle_add(finish, result)
         threading.Thread(target=worker, daemon=True).start()
 
-    def open_files():
-        try:
-            item = values()
-            command(item)
-            remote.files(window, item, row, button, fill, label)
-        except (ValueError, RuntimeError, OSError) as exc:
-            message.set_text(str(exc))
-
-    def tunnel():
+    def tunnel(item):
         d = Gtk.Dialog(title=tr("Port forwarding"), transient_for=window, modal=True)
         d.set_name("studio")
         d.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Start"), Gtk.ResponseType.OK)
@@ -305,7 +310,7 @@ def panel(window, row, label, button, fill):
         d.show_all()
         while d.run() == Gtk.ResponseType.OK:
             try:
-                args = remote.forwarding(values(), kinds.get_active_id(), listen.get_text().strip(),
+                args = remote.forwarding(item, kinds.get_active_id(), listen.get_text().strip(),
                                          dest.get_text().strip(), port.get_text().strip())
                 remote.launch(args, tabs.get_active())
                 message.set_text(tr("Terminal opened"))
@@ -314,20 +319,82 @@ def panel(window, row, label, button, fill):
                 warning.set_text(str(exc))
         d.destroy()
 
-    groups.connect("changed", filter_group)
-    key_line.add(button("Choose file", browse))
-    mode.connect("changed", lambda _: key_line.set_sensitive(mode.get_active_id() == "key"))
-    choices.connect("changed", selected)
-    actions.add(button("Connect SSH", lambda: connect(False), "primary"))
-    actions.add(button("SFTP", lambda: connect(True)))
-    actions.add(button("SFTP files", open_files))
-    test = button("Check", check)
-    actions.add(test)
-    actions.add(button("Port forwarding", tunnel))
-    top.add(button("Save", store))
-    remove = button("Delete", lambda: store(True))
-    top.add(remove)
-    remove.set_sensitive(False)
-    mode.set_active(0)
+    def card(name, item):
+        line = row(10)
+        line.get_style_context().add_class("meters")
+        info = row(4, True)
+        fill(line, info)
+        address = (item["user"] + "@" if item["user"] else "") + item["host"]
+        if item["port"]:
+            address += " · " + item["port"]
+        for value, style in [(name, "title"), (address, "small"),
+                             ((item.get("group") or tr("Ungrouped")) + " · " + tr(MODES[item["mode"]]), "muted")]:
+            text = label("", style)
+            text.set_text(value)
+            text.set_tooltip_text(value)
+            text.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            text.set_width_chars(12)
+            info.add(text)
+        status = text
+        actions = row(5, True)
+        line.add(actions)
+        first, second = row(5), row(5)
+        actions.add(first)
+        actions.add(second)
+        fill(first, button("SSH", lambda: connect(item), "primary"))
+        fill(first, button("SFTP", lambda: connect(item, files=True)))
+        test = button("Check", lambda: check(item, test, status))
+        first.add(test)
+        first.add(button("Edit", lambda: editor(name)))
+        first.add(button("Delete", lambda: delete(name, item)))
+        fill(second, button("SFTP terminal", lambda: connect(item, cli=True)))
+        fill(second, button("Port forwarding", lambda: tunnel(item)))
+        cards.add(line)
+
+    def render(*_):
+        for child in cards.get_children():
+            child.destroy()
+        group = groups.get_active_id()
+        query = search.get_text().strip().casefold()
+        for name, item in sorted(profiles.items(), key=lambda pair: pair[0].casefold()):
+            value = item.get("group", "")
+            if group not in ("*", "g:" + value if value else "-"):
+                continue
+            if query in " ".join((name, value, item["host"], item["user"])).casefold():
+                card(name, item)
+        if not cards.get_children():
+            empty = row(12, True)
+            empty.get_style_context().add_class("meters")
+            empty.set_border_width(16)
+            empty.add(label("No matching connections" if profiles else "No saved connections", "title", .5))
+            if not profiles:
+                empty.add(label("Add a server to open SSH and SFTP from this list.", "muted", .5))
+                add = button("New connection", lambda: editor(), "primary")
+                add.set_halign(Gtk.Align.CENTER)
+                empty.add(add)
+            cards.add(empty)
+        cards.show_all()
+
+    def refresh(saved_group=None):
+        nonlocal profiles
+        try:
+            profiles = load(PROFILE)
+        except (ValueError, OSError) as exc:
+            message.set_text(str(exc))
+            return
+        message.set_text("")
+        current = groups.get_active_id() or "*"
+        if saved_group is not None and current != "*":
+            current = "g:" + saved_group if saved_group else "-"
+        groups.remove_all()
+        groups.append("*", tr("All groups"))
+        groups.append("-", tr("Ungrouped"))
+        for group in sorted({item["group"] for item in profiles.values() if item.get("group")}):
+            groups.append("g:" + group, group)
+        if not groups.set_active_id(current):
+            groups.set_active(0)
+
+    groups.connect("changed", render)
+    search.connect("search-changed", render)
     refresh()
     return page

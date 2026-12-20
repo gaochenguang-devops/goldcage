@@ -2,6 +2,14 @@
 language = "en"
 
 ZH = {
+    "Search connections": "搜索连接名、主机、用户或分组",
+    "Edit connection": "编辑连接",
+    "Edit": "编辑",
+    "SFTP terminal": "SFTP 终端",
+    "Connection changed. Refresh and try again.": "连接已被修改，请刷新后重试。",
+    "No matching connections": "没有匹配的连接",
+    "No saved connections": "还没有保存的连接",
+    "Add a server to open SSH and SFTP from this list.": "添加服务器后，就可以从这里打开 SSH 和 SFTP。",
     "Group": "分组",
     "Optional group": "可留空，例如开发环境",
     "All groups": "全部分组",

@@ -77,3 +77,58 @@ with remote.SFTPSocket(fileno=parent.detach()) as channel, peer:
     assert peer.recv(9) == struct.pack(">IBI", 5, 1, 3)  # SSH_FXP_INIT
     client.close()
 print("PASS OpenSSH socket adapter and SFTP handshake")
+
+import runpy
+assert os.environ["HOME"].startswith("/tmp/tmp.")
+ui = runpy.run_path("desktop/root/usr/local/bin/box-studio", run_name="test")
+Gtk, GLib = ui["Gtk"], ui["GLib"]
+app = Gtk.Application(application_id="org.gc.TestSSH")
+app.register(None)
+ui["prefs"].save_language("zh")
+w = ui["Studio"](app)
+w.page(9)
+page = w.stack.get_child_by_name("9").get_children()
+cards = page[-1]
+new = page[0].get_children()[-1]
+import studio_ssh as store
+
+def act(button, values=(), confirm=True):
+    def respond():
+        dialog = next(t for t in Gtk.Window.list_toplevels() if isinstance(t, Gtk.Dialog) and t.get_visible())
+        try:
+            if values:
+                form = dialog.get_content_area().get_children()[0].get_child().get_child()
+                for line, value in zip(form.get_children(), values):
+                    line.get_children()[1].set_text(value)
+        finally:
+            dialog.response(Gtk.ResponseType.OK if confirm else Gtk.ResponseType.CANCEL)
+    GLib.timeout_add(100, respond)
+    button.clicked()
+
+def actions():
+    return cards.get_children()[0].get_children()[1].get_children()[0].get_children()
+
+act(new, ("Demo", "Development", "dev.example.com", "deploy"))
+assert "Demo" in store.load(store.PROFILE)
+act(actions()[-2], ("API",))
+assert list(store.load(store.PROFILE)) == ["API"]
+act(actions()[-1], confirm=False)
+assert "API" in store.load(store.PROFILE)
+act(actions()[-1])
+assert not store.load(store.PROFILE)
+act(new, ("API Server", "Development", "dev.example.com", "deploy"))
+act(new, ("Database", "Staging", "db.example.com", "admin"))
+act(new, ("Web Server", "Production", "web.example.com", "ops"))
+groups = page[1].get_children()[0]
+assert groups.set_active_id("g:Staging") and len(cards.get_children()) == 1
+groups.set_active(0)
+assert len(cards.get_children()) == 3
+print("PASS SSH connection list, dialogs, rename, cancel, confirm deletion and groups")
+import studio_remote
+from unittest.mock import patch
+with patch.object(studio_remote, "launch") as launch, patch.object(studio_remote, "files") as files:
+    actions()[0].clicked()
+    assert launch.call_args.args[0][-1] == "dev.example.com"
+    actions()[1].clicked()
+    assert files.call_args.args[1]["host"] == "dev.example.com"
+w.destroy()
