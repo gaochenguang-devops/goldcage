@@ -58,7 +58,9 @@
 
 ## 原生桌面
 
-### v2.6.0 · AI 工具面板
+### v2.6.1 · AI 工具面板
+
+**Claude Desktop** 是桌面应用，**Claude Code CLI** 是终端命令。两者分开安装，桌面的 Claude Code 快捷方式也可用于首次安装。面板分别显示两者的状态。新版容器启动时会修复 root 创建的 `/config/.cache` 目录归属，解决创建安装暂存目录时报 `EACCES` 的问题。
 
 在 Studio 按 `Ctrl + 7`，选择项目目录，查看 Codex 和 Claude Code 的本地版本与可执行文件路径。点击「在终端启动」从选中目录运行工具。Claude Code 未安装时可选择「开始安装」，下载前需在终端确认。
 

@@ -41,3 +41,18 @@ def probe(title, timeout=5):
     if not version:
         return path, "Unknown version", ""
     return path, "Installed", version.group().decode("ascii")
+
+
+def desktop_version():
+    """Query the packaged desktop app without starting it or invoking the CLI."""
+    try:
+        result = subprocess.run(
+            ["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "claude-desktop"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return "Version check failed", ""
+    state, _, version = result.stdout.strip().partition(" ")
+    if result.returncode or state != "installed":
+        return "Not installed", ""
+    return "Installed", version

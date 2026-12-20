@@ -30,6 +30,12 @@
 - 点击「在终端启动」后使用正常桌面环境和选中的工作目录，工具退出时保留终端窗口。若目录已失效，请先重新选择。
 - 缺少 Codex 时请检查更新中心。缺少 Claude Code 时点击「开始安装」，再按终端提示确认下载。完成后返回面板刷新。
 
+### Claude Code 安装提示 EACCES
+
+Claude Desktop 与 Claude Code CLI 各自显示版本。桌面图标可能只是启动器。可在终端分别运行 `dpkg-query -W claude-desktop` 和 `claude --version` 核对。
+
+若创建 `/config/.cache/claude/staging` 时权限不足，先用 `namei -l /config/.cache/claude/staging` 查看出错的目录。升级到 v2.6.1 并重建容器时保留原配置卷。启动脚本只调整 root 所有的顶层缓存目录，跳过符号链接，不递归修改内部文件。重新安装后点击「刷新」。若报错指向其他目录，请按提示检查该路径的归属和可写性。
+
 ## 首页个性化
 
 在 Studio 按 `Ctrl + 5` 进入 Settings，设置即时生效并自动保存在 `~/.local/state/goldcage-studio/dashboard.json`。

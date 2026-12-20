@@ -6,7 +6,13 @@ if [[ ! -x $cli ]]; then
     [[ -t 0 ]] || { echo "Claude Code is not installed" >&2; exit 1; }
     read -rp '首次使用 Claude Code，需要下载官方安装器。现在安装？[y/N] ' answer
     [[ $answer == [Yy] ]] || exit 0
-    mkdir -p "$HOME/.local/state"
+    for dir in "$HOME/.local/state" "$HOME/.local/bin" "$HOME/.local/share/claude/versions" \
+               "$HOME/.cache/claude/staging"; do
+        if ! mkdir -p "$dir" || [[ ! -w "$dir" || ! -x "$dir" ]]; then
+            echo "Claude Code 安装目录不可写：$dir。请检查目录权限，或使用新版镜像重建桌面容器。" >&2
+            exit 1
+        fi
+    done
     (
         flock -w 120 9 || exit 1
         [[ -x $cli ]] && exit 0
@@ -15,7 +21,7 @@ if [[ ! -x $cli ]]; then
         curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 --retry 1 \
             https://claude.ai/install.sh -o "$tmp" && bash "$tmp" && test -x "$cli"
     ) 9>"$HOME/.local/state/claude-install.lock" || {
-        echo '安装未完成，请检查网络后重试。' >&2
+        echo '安装未完成，请查看上方错误信息。' >&2
         exit 1
     }
 fi

@@ -1,5 +1,12 @@
 # Release notes
 
+## v2.6.1 · 2026-12-19
+
+### Claude Desktop and Claude Code
+
+- View and open the desktop app separately from the Claude Code CLI.
+- Startup repairs root ownership of the user cache directory without changing its contents. The installer checks target directories before downloading.
+
 ## v2.6.0 · 2026-12-19
 
 ### AI tools

@@ -84,6 +84,12 @@ print("PASS real terminal launched stub CLI in selected folder")
 with patch.object(ai, "executable", return_value=None):
     window.ai_refresh.clicked()
     wait()
+    assert window.desktop_status.get_text().startswith("Installed")
+    assert window.desktop_open.get_sensitive()
+    with patch.object(window, "launch") as launch:
+        window.desktop_open.clicked()
+        assert ui["APPS"][launch.call_args.args[0]][0] == "Claude"
+    print("PASS installed Claude Desktop with missing Claude Code CLI")
     assert not window.ai_cards["Codex"][2].get_sensitive()
     assert window.ai_cards["Claude Code"][2].get_child().get_text() == "Set up"
 project.rmdir()

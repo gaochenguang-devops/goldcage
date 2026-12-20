@@ -1,0 +1,11 @@
+#!/usr/bin/with-contenv bash
+# A root-owned 0700 cache can survive container recreation in the home volume.
+# Never traverse user-controlled links or recursively change cached files.
+set -eu
+cache=/config/.cache
+if [[ ! -L "$cache" ]]; then
+    mkdir -p -m 700 "$cache"
+    if [[ $(stat -c %u "$cache") == 0 ]]; then
+        chown -h abc:abc "$cache"
+    fi
+fi

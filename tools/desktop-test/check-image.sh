@@ -7,6 +7,19 @@ for release in $(grep '^## v' CHANGELOG.md | cut -d' ' -f2); do
     grep -Fq "## $release " desktop/root/usr/local/share/studio/CHANGELOG.en.md || exit 1
 done
 docker build -t goldcage-fastbuild-dev:check ./desktop
+# Reproduce an old root-owned cache on a disposable volume.
+docker run --rm --network none --memory 128m --entrypoint /bin/bash goldcage-fastbuild-dev:check -ec '
+    mkdir -p /config/.cache
+    chown root:root /config/.cache
+    chmod 700 /config/.cache
+    touch /config/.cache/untouched
+    bash /custom-cont-init.d/29-user-cache
+    bash /custom-cont-init.d/29-user-cache
+    /command/s6-setuidgid abc mkdir -p /config/.cache/claude/staging
+    test "$(stat -c %a /config/.cache)" = 700
+    test "$(stat -c %u /config/.cache/untouched)" = 0
+    echo "PASS Claude staging writable and unrelated cache entries unchanged"
+  '
 # Anonymous volumes are removed with this container. Match Compose PUID/PGID.
 docker run --rm --network none --memory 128m --user 1000:1000 \
   -v /skills -v /workspace/Desktop -v /workspace/Downloads -v /workspace/code \

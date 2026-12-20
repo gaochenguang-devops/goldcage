@@ -4,7 +4,9 @@ language = "en"
 ZH = {
     "AI tools": "AI 工具",
     "Project folder": "项目目录",
-    "Local command-line tools": "本地命令行工具",
+    "Local tools": "本地工具",
+    "Open app": "打开应用",
+    "Desktop app, installed separately from Claude Code.": "桌面应用，与 Claude Code 命令行工具分开安装。",
     "Open terminal": "在终端启动",
     "Installed": "已安装",
     "Not installed": "未安装",
