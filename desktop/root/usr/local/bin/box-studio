@@ -16,6 +16,7 @@ import studio_i18n as i18n
 from studio_i18n import tr
 import studio_settings as prefs
 import studio_ai as ai
+import studio_toolchains as chains
 import studio_projects as projects
 import studio_services as services
 
@@ -171,6 +172,7 @@ class Studio(Gtk.ApplicationWindow):
         self.stack.add_named(self.services(), "4")
         self.stack.add_named(shell.changelog(self.releases), "5")
         self.stack.add_named(self.ai_tools(), "6")
+        self.stack.add_named(self.toolchains(), "7")
         footer = styled(row(12), "status")
         footer.add(label("●  XFCE", "normal"))
         self.message = label("", "muted")
@@ -522,7 +524,7 @@ class Studio(Gtk.ApplicationWindow):
             self.note(str(exc), True)
 
     def switch_language(self):
-        if self.busy or self.tree_busy:
+        if self.busy or self.tree_busy or self.chain_busy:
             self.note(tr("Wait for the current task to finish"), True)
             return
         target = "zh" if self.language == "en" else "en"
@@ -825,6 +827,102 @@ class Studio(Gtk.ApplicationWindow):
         except OSError as exc:
             self.note(str(exc), True)
 
+    def toolchains(self):
+        self.chain = chains.Manager()
+        self.chain_busy = False
+        page = row(14, True)
+        header = row()
+        fill(header, label("Node.js", "title"))
+        header.add(label("Linux · " + (chains.ARCH or "—"), "muted"))
+        page.add(header)
+        top = styled(row(12), "meters")
+        info = row(5, True)
+        info.add(label("Active version", "small"))
+        self.chain_current = label("", "title")
+        self.chain_previous = label("", "muted")
+        info.add(self.chain_current)
+        info.add(self.chain_previous)
+        fill(top, info)
+        self.chain_back = button("Roll back", lambda: self.switch_chain(None))
+        self.chain_terminal = button("Open terminal", self.chain_shell, "primary")
+        for control in (self.chain_back, self.chain_terminal):
+            control.set_valign(Gtk.Align.CENTER)
+            top.add(control)
+        page.add(top)
+        page.add(label("Available versions", "title"))
+        self.chain_buttons = {}
+        for version in chains.VERSIONS:
+            line = styled(row(12), "meters")
+            line.add(shell.glyph("source"))
+            fill(line, label("Node.js   " + version, "appname"))
+            line.add(label("npm  ·  npx", "small"))
+            action = button("", lambda v=version: self.switch_chain(v))
+            self.chain_buttons[version] = action
+            line.add(action)
+            page.add(line)
+        page.add(label("New terminals use ~/.local/bin. Running processes keep their version.", "small"))
+        page.add(label("Downloads from nodejs.org are checked against pinned SHA-256 hashes.", "muted"))
+        self.chain_status = label("", "gold")
+        self.chain_status.set_line_wrap(True)
+        self.chain_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        page.add(self.chain_status)
+        return page
+
+    def refresh_chain(self):
+        try:
+            current, previous = self.chain.current(), self.chain.previous()
+        except (chains.ToolError, OSError) as exc:
+            current = previous = None
+            self.chain_status.set_text(tr(str(exc)))
+        self.chain_current.set_text("Node.js " + current if current else tr("No managed version"))
+        self.chain_previous.set_text(tr("Previous version") + "  ·  " + (previous or "—"))
+        ready = bool(chains.ARCH) and not self.chain_busy
+        self.chain_back.set_sensitive(ready and bool(previous))
+        self.chain_terminal.set_sensitive(ready and bool(current))
+        for version, action in self.chain_buttons.items():
+            installed = (self.chain.versions / version).is_dir()
+            action.get_child().set_text(tr("Active" if version == current else
+                                           "Switch" if installed else "Install and use"))
+            action.set_sensitive(ready and version != current)
+        if not chains.ARCH:
+            self.chain_status.set_text(tr("Unsupported architecture"))
+
+    def switch_chain(self, version):
+        if self.chain_busy:
+            return
+        self.chain_busy = True
+        self.refresh_chain()
+        downloading = version and not (self.chain.versions / version).exists()
+        self.chain_status.set_text(tr("Downloading and verifying…" if downloading else "Switching versions…"))
+
+        def finish(error):
+            self.chain_busy = False
+            self.chain_status.set_text(tr(error or "Version activated"))
+            self.refresh_chain()
+
+        def work():
+            error = None
+            try:
+                if version is None:
+                    self.chain.rollback()
+                else:
+                    self.chain.activate(version)
+            except Exception as exc:
+                error = str(exc)
+            GLib.idle_add(finish, error)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def chain_shell(self):
+        directory = self.paths.get_active_id()
+        if not directory or not Path(directory).is_dir():
+            return self.note(tr("Folder no longer exists"), True)
+        try:
+            subprocess.Popen(["xfce4-terminal", "--disable-server", "--working-directory=" + directory],
+                             env=dict(os.environ, PATH=ai.search_path()), cwd=directory)
+        except OSError as exc:
+            self.note(str(exc), True)
+
     def ai_tools(self):
         page = row(14, True)
         header = row()
@@ -1080,9 +1178,9 @@ class Studio(Gtk.ApplicationWindow):
         return page
 
     def guard_update(self, *_):
-        if self.busy or self.tree_busy:
+        if self.busy or self.tree_busy or self.chain_busy:
             self.note(tr("Task running. Minimize Studio to keep it running."), True)
-        return self.busy or self.tree_busy
+        return self.busy or self.tree_busy or self.chain_busy
 
     def run_job(self, key):
         if self.busy:
@@ -1167,6 +1265,8 @@ class Studio(Gtk.ApplicationWindow):
         workspace = index == 0 and "workspace" not in self.layout["hidden"]
         if workspace or index == 4:
             self.refresh_services()
+        if index == 7:
+            self.refresh_chain()
         if index == 6:
             self.sync_ai_paths()
             self.check_ai()
@@ -1262,8 +1362,8 @@ class Studio(Gtk.ApplicationWindow):
             if event.keyval in (Gdk.KEY_k, Gdk.KEY_K):
                 self.search()
                 return True
-            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_7:
-                self.page((0, 2, 4, 3, 1, 5, 6)[event.keyval - Gdk.KEY_1])
+            if Gdk.KEY_1 <= event.keyval <= Gdk.KEY_8:
+                self.page((0, 2, 4, 3, 1, 5, 6, 7)[event.keyval - Gdk.KEY_1])
                 return True
         if event.keyval == Gdk.KEY_Escape:
             self.close()

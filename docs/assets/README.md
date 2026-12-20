@@ -31,3 +31,5 @@
 `studio-transparent.png` 为 v2.5.1 隔离测试截图。XFWM 开启合成，工作台后方放置显示原壁纸的测试窗口，中文夜间模式透明度为 65%。
 
 `studio-ai.png` 来自 v2.6.1 的离线隔离测试桌面，展示已安装 Claude Desktop 但未安装 Claude Code CLI 的情形。
+
+`studio-toolchains.png` 为 v2.7.0 独立测试容器中的工具链面板，展示首次安装入口。

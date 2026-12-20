@@ -1,5 +1,13 @@
 # Release notes
 
+## v2.7.0 · 2026-12-19
+
+### Node.js toolchains
+
+- Press Ctrl + 8 to install Node.js 24.24.0 or 22.24.0 with npm and npx in your home directory.
+- Studio checks the pinned SHA-256 and validates Node before switching. Low space, a checksum mismatch or conflicting commands leave the active version unchanged.
+- Switch installed versions offline, roll back or open a terminal in the selected project. Keep the home volume when rebuilding.
+
 ## v2.6.1 · 2026-12-19
 
 ### Claude Desktop and Claude Code

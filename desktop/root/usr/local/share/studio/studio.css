@@ -39,10 +39,10 @@
 #studio .primary:hover {background:#42536b;}
 #studio button:disabled {opacity:0.55;}
 #studio .hero {background-color:#0f2036;background-image:linear-gradient(to right,#102338 0%,rgba(15,34,56,0.96) 31%,rgba(14,29,49,0.06) 76%),url("../../../share/backgrounds/desktop/moonlit-goldcage.png");background-size:100% 100%,72% auto;background-repeat:no-repeat;background-position:center,right 34%;border:1px solid #354862;border-radius:15px;padding:12px 23px;}
-#studio .sidebar {background:#131d2b;border-right:1px solid #2b384b;padding:22px 12px;}
+#studio .sidebar {background:#131d2b;border-right:1px solid #2b384b;padding:16px 12px;}
 #studio .sidebar .brand {color:#ffe1ab;padding:0 12px;}
 #studio .sidebar .edition {padding:0 12px 12px;}
-#studio .sidebar button {padding:11px 12px;}
+#studio .sidebar button {padding:7px 12px;}
 #studio .sidebar button.search {margin-bottom:14px;background:#101823;}
 #studio .sidebar button.search label {font-size:12px;color:#b1c1d8;}
 #studio button.summary {padding:12px 16px;}

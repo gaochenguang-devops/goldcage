@@ -58,6 +58,14 @@
 
 ## 原生桌面
 
+### v2.7.0 · Node.js 工具链
+
+在 Studio 按 `Ctrl + 8`，选择 Node.js 24.24.0 或 22.24.0，点击「安装并启用」。安装后可离线切换和回退，npm、npx 随 Node.js 一起切换。点击「在终端启动」进入当前项目，运行 `node -v` 查看实际版本。
+
+![工具链面板](docs/assets/studio-toolchains.png)
+
+工具链按需下载到用户配置卷，同一桌面的项目共享版本。升级需保留配置卷并重建桌面镜像和容器。已实测 Linux x64，ARM64 仅核对官方包校验值。详见[工具链说明](docs/studio.md#nodejs-工具链)。
+
 ### v2.6.1 · AI 工具面板
 
 **Claude Desktop** 是桌面应用，**Claude Code CLI** 是终端命令。两者分开安装，桌面的 Claude Code 快捷方式也可用于首次安装。面板分别显示两者的状态。新版容器启动时会修复 root 创建的 `/config/.cache` 目录归属，解决创建安装暂存目录时报 `EACCES` 的问题。
