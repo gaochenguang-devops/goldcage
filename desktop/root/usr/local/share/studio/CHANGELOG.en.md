@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.20.0 · 2026-12-20
+
+- SSH windows now follow Studio transparency and light or dark mode. Adjust glass from the server list, see the matching count and edit connections in a grouped form.
+
 ## v2.19.1 · 2026-12-20
 
 - SSH cards keep host details on the left and seven compact actions in a single row on the right, starting with SSH, SFTP and SFTP terminal.

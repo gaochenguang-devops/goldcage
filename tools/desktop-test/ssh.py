@@ -90,6 +90,9 @@ w.page(9)
 page = w.stack.get_child_by_name("9").get_children()
 cards = page[-1]
 new = page[0].get_children()[-1]
+level = page[2].get_children()[-1]
+level.set_value(37)
+assert w.glass.get_value() == 37
 import studio_ssh as store
 
 def act(button, values=(), confirm=True):
@@ -98,17 +101,20 @@ def act(button, values=(), confirm=True):
         try:
             if values:
                 form = dialog.get_content_area().get_children()[0].get_child().get_child()
-                for line, value in zip(form.get_children(), values):
-                    line.get_children()[1].set_text(value)
+                server, login = [child for child in form if isinstance(child, Gtk.Grid)]
+                for (grid, x, y), value in zip(((server, 0, 0), (server, 1, 0),
+                                               (server, 0, 1), (login, 0, 0)), values):
+                    grid.get_child_at(x, y).get_children()[1].get_children()[0].set_text(value)
         finally:
             dialog.response(Gtk.ResponseType.OK if confirm else Gtk.ResponseType.CANCEL)
     GLib.timeout_add(100, respond)
     button.clicked()
+    assert w.studio_content.get_opacity() == 1
 
 def actions():
     card = cards.get_children()[0]
     assert card.get_orientation() == Gtk.Orientation.HORIZONTAL
-    info, bar = card.get_children()
+    icon, info, bar = card.get_children()
     assert info.get_orientation() == Gtk.Orientation.VERTICAL
     assert bar.get_valign() == Gtk.Align.CENTER
     assert bar.get_orientation() == Gtk.Orientation.HORIZONTAL
@@ -128,6 +134,7 @@ act(new, ("Database", "Staging", "db.example.com", "admin"))
 act(new, ("Web Server", "Production", "web.example.com", "ops"))
 groups = page[1].get_children()[0]
 assert groups.set_active_id("g:Staging") and len(cards.get_children()) == 1
+assert page[0].get_children()[1].get_text() == "1 / 3"
 groups.set_active(0)
 assert len(cards.get_children()) == 3
 print("PASS SSH connection list, dialogs, rename, cancel, confirm deletion and groups")

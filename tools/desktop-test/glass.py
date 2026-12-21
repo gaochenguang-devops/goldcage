@@ -40,6 +40,33 @@ for value in (0, 50, 100):
     reds.append(pix.get_pixels()[0])
 assert reds[0] < 40 and reds[0] < reds[1] < reds[2] and reds[2] > 180, reds
 print("PASS composited backdrop at 0/50/100 and workspace scroll disabled", reds)
+import studio_remote
+
+session = studio_remote.launch(["/bin/sh", "-c", "printf 'GoldCage SSH\\n'; sleep 45"])
+terminal = session.get_toplevel()
+terminal.move(100, 100)
+window.hide()
+tick()
+assert terminal.is_composited() and terminal.get_visual().get_depth() == 32
+for mode in ("dusk", "day"):
+    window.display_mode(mode)
+    samples = []
+    for level in (0, 50, 100):
+        window.glass.set_value(level)
+        tick()
+        x, y = terminal.get_position()
+        root = terminal.get_screen().get_root_window()
+        sample = Gdk.pixbuf_get_from_window(root, x+300, y+380, 1, 1)
+        samples.append(tuple(sample.get_pixels()[:3]))
+    print("SSH glass", mode, samples, flush=True)
+    if mode == "day":
+        assert samples[0][1] > samples[1][1] > samples[2][1] and samples[2][1] < 110
+    else:
+        assert samples[0][0] < samples[1][0] < samples[2][0] and samples[2][0] > 135
+terminal.destroy()
+window.show()
+window.display_mode("dusk")
+print("PASS composited SSH window follows Studio glass and theme")
 window.toggle_theme()
 tick()
 assert window.light

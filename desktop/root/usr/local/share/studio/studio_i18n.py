@@ -2,6 +2,8 @@
 language = "en"
 
 ZH = {
+    "Server details": "服务器信息",
+    "Sign-in settings": "登录设置",
     "Open in a new GoldCage SSH tab": "在 GoldCage SSH 窗口中新建标签页",
     "Disconnect": "断开连接",
     "Disconnect this session?": "断开此会话？",

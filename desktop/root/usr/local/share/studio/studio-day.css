@@ -69,3 +69,23 @@
 #studio .ssh-actions button label {font-size:13px;}
 #studio.compact .ssh-actions button {padding:4px 5px;}
 #studio.compact .ssh-actions button label {font-size:12px;}
+
+#studio .ssh-server {padding:10px; border-radius:11px; color:#2466ad; background:rgba(35,106,196,.12);}
+#studio.compact .ssh-server {padding:4px;}
+#studio button.ssh-delete:hover {background:rgba(218,70,70,.23); border-color:#df6e66;}
+#studio.ssh-window notebook, #studio.ssh-window notebook stack,
+#studio.ssh-window viewport, #studio.ssh-window vte-terminal {background:transparent; border:none;}
+#studio.ssh-window notebook header {background:rgba(255,255,255,.32); padding:6px 8px; border:none;}
+#studio.ssh-window notebook tab {background:transparent; padding:3px 10px; border-radius:9px;}
+#studio.ssh-window notebook tab:checked {background:rgba(35,106,196,.12); box-shadow:inset 0 -2px #2466ad;}
+#studio.ssh-window notebook tab:checked label {color:#2466ad; font-weight:bold;}
+#studio.ssh-window notebook tab button {padding:2px; border:none; min-height:16px;}
+#studio.ssh-window .ssh-tools {padding:0 6px;}
+#studio.ssh-window .ssh-tools button {padding:4px 10px; border-radius:8px;}
+#studio.ssh-window .ssh-tools label {font-size:12px;}
+#studio.ssh-window .ssh-tools .ssh-running {color:#087856;}
+#studio.ssh-window vte-terminal {font-family:monospace; padding:5px;}
+#studio.ssh-window entry {background:rgba(255,255,255,.32); border-radius:9px;}
+#studio.ssh-window scrollbar, #studio.ssh-window scrollbar trough {background:transparent; border:none;}
+#studio.ssh-window scrollbar slider {min-width:5px; background:rgba(134,155,182,.42); border-radius:5px;}
+#studio.ssh-window scrollbar slider:disabled {background:transparent;}

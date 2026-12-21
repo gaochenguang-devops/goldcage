@@ -90,6 +90,21 @@ def command(item, sftp=False):
     return [*args, "--", f"[{host}]" if sftp and ":" in host else host]
 
 
+def glass_window(widget):
+    widget.set_name("studio")
+    # Keep underlying labels from showing through a translucent modal form.
+    parent = widget.get_transient_for()
+    content = getattr(parent, "studio_content", None)
+    if widget.get_modal() and content is not None:
+        previous = content.get_opacity()
+        widget.connect("show", lambda *_: content.set_opacity(.12))
+        widget.connect("destroy", lambda *_: content.set_opacity(previous))
+    visual = widget.get_screen().get_rgba_visual()
+    if visual:
+        widget.set_visual(visual)
+    widget.get_style_context().add_class("ssh-window")
+
+
 def panel(window, row, label, button, fill):
     from gi.repository import Gtk, GLib
     import studio_remote as remote
@@ -100,7 +115,9 @@ def panel(window, row, label, button, fill):
     page = row(12, True)
     profiles = {}
     top = row()
-    fill(top, label("SSH connections", "title"))
+    top.add(label("SSH connections", "title"))
+    count = label("", "gold")
+    fill(top, count)
     top.add(button("Refresh", lambda: refresh()))
     top.add(button("New connection", lambda: editor(), "primary"))
     page.add(top)
@@ -113,7 +130,15 @@ def panel(window, row, label, button, fill):
     page.add(filters)
     tabs = Gtk.CheckButton(label=tr("Open in a new GoldCage SSH tab"))
     tabs.set_active(True)
-    page.add(tabs)
+    options = row(10)
+    fill(options, tabs)
+    options.add(label("Glass transparency", "small"))
+    level = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=window.glass.get_adjustment())
+    level.set_draw_value(False)
+    level.set_size_request(120, -1)
+    level.get_accessible().set_name(tr("Glass transparency"))
+    options.add(level)
+    page.add(options)
     message = label("", "gold")
     message.set_line_wrap(True)
     page.add(message)
@@ -125,42 +150,54 @@ def panel(window, row, label, button, fill):
     def editor(original=None):
         d_editor = Gtk.Dialog(title=tr("Edit connection" if original else "New connection"),
                               transient_for=window, modal=True)
-        d_editor.set_name("studio")
+        glass_window(d_editor)
+        d_editor.set_default_size(min(660, window.get_size()[0] - 36), -1)
         d_editor.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL,
                              tr("Quick connection"), Gtk.ResponseType.APPLY,
                              tr("Save"), Gtk.ResponseType.OK)
+        d_editor.get_widget_for_response(Gtk.ResponseType.OK).get_style_context().add_class("primary")
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_height(min(560, max(260, window.get_size()[1] - 180)))
+        scroll.set_min_content_height(min(468, max(260, window.get_size()[1] - 145)))
         scroll.set_min_content_width(min(640, window.get_size()[0] - 60))
         fill(d_editor.get_content_area(), scroll)
-        form = row(7, True)
-        form.set_border_width(15)
+        form = row(12, True)
+        d_editor.set_border_width(10)
+        form.set_border_width(8)
         scroll.add(form)
         entries = {}
         mode = Choice()
         for key, title in MODES.items():
             mode.append(key, tr(title))
 
-        def field(key, title, hint):
+        def section(title):
+            form.add(label(title, "gold"))
+            grid = Gtk.Grid(column_spacing=15, row_spacing=10, column_homogeneous=True)
+            form.add(grid)
+            return grid
+
+        def field(grid, key, title, hint, col, index, width=1):
+            box = row(3, True)
+            box.add(label(title, "small"))
             line = row()
-            caption = label(title, "small")
-            caption.set_size_request(148, -1)
-            line.add(caption)
+            box.add(line)
             control = mode if key == "mode" else Gtk.Entry(placeholder_text=tr(hint))
+            control.get_accessible().set_name(tr(title))
             entries[key] = control
             fill(line, control)
-            form.add(line)
+            grid.attach(box, col, index, width, 1)
             return line
 
-        field("name", "Connection name", "Optional for quick connections")
-        field("group", "Group", "Optional group")
-        field("host", "Host or alias", "server.example.com")
-        field("user", "Username", "Use SSH config if empty")
-        field("port", "Port", "22")
-        field("mode", "Authentication", "")
-        key_line = field("key", "Private key", "~/.ssh/id_ed25519")
-        field("jump", "Jump host", "user@bastion:22")
+        server = section("Server details")
+        field(server, "name", "Connection name", "Optional for quick connections", 0, 0)
+        field(server, "group", "Group", "Optional group", 1, 0)
+        field(server, "host", "Host or alias", "server.example.com", 0, 1)
+        field(server, "port", "Port", "22", 1, 1)
+        login = section("Sign-in settings")
+        field(login, "user", "Username", "Use SSH config if empty", 0, 0)
+        field(login, "mode", "Authentication", "", 1, 0)
+        key_line = field(login, "key", "Private key", "~/.ssh/id_ed25519", 0, 1, 2)
+        field(login, "jump", "Jump host", "user@bastion:22", 0, 2, 2)
 
         warning = label("", "gold")
         warning.set_line_wrap(True)
@@ -184,7 +221,10 @@ def panel(window, row, label, button, fill):
             return item
 
         key_line.add(button("Choose file", browse))
-        mode.connect("changed", lambda _: key_line.set_sensitive(mode.get_active_id() == "key"))
+        key_field = key_line.get_parent()
+        key_field.show_all()
+        key_field.set_no_show_all(True)
+        mode.connect("changed", lambda _: key_field.set_visible(mode.get_active_id() == "key"))
         initial = profiles[original] if original else {}
         group = groups.get_active_id() or ""
         for key, control in entries.items():
@@ -206,7 +246,9 @@ def panel(window, row, label, button, fill):
                 entries["host"].set_completion(completion)
         except (OSError, ValueError) as exc:
             warning.set_text(str(exc))
-        form.add(label("OpenSSH prompts for credentials. Passwords are never saved.", "muted"))
+        note = label("OpenSSH prompts for credentials. Passwords are never saved.", "muted")
+        note.set_line_wrap(True)
+        form.add(note)
         d_editor.show_all()
         while True:
             response = d_editor.run()
@@ -239,6 +281,7 @@ def panel(window, row, label, button, fill):
     def delete(name, item):
         dialog = Gtk.MessageDialog(transient_for=window, modal=True, text=tr("Delete saved connection?"),
                                    secondary_text=name + " · " + item["host"])
+        glass_window(dialog)
         dialog.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Delete"), Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         confirmed = dialog.run() == Gtk.ResponseType.OK
@@ -285,7 +328,7 @@ def panel(window, row, label, button, fill):
 
     def tunnel(item):
         d = Gtk.Dialog(title=tr("Port forwarding"), transient_for=window, modal=True)
-        d.set_name("studio")
+        glass_window(d)
         d.add_buttons(tr("Cancel"), Gtk.ResponseType.CANCEL, tr("Start"), Gtk.ResponseType.OK)
         area = d.get_content_area()
         area.set_spacing(8)
@@ -322,6 +365,10 @@ def panel(window, row, label, button, fill):
     def card(name, item):
         line = row(10)
         line.get_style_context().add_class("meters")
+        icon = Gtk.Image.new_from_icon_name("network-server-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+        icon.get_style_context().add_class("ssh-server")
+        icon.set_valign(Gtk.Align.CENTER)
+        line.add(icon)
         info = row(3, True)
         fill(line, info)
         address = (item["user"] + "@" if item["user"] else "") + item["host"]
@@ -347,7 +394,7 @@ def panel(window, row, label, button, fill):
         actions.add(test)
         actions.add(button("Port forwarding", lambda: tunnel(item)))
         actions.add(button("Edit", lambda: editor(name)))
-        actions.add(button("Delete", lambda: delete(name, item)))
+        actions.add(button("Delete", lambda: delete(name, item), "ssh-delete"))
         cards.add(line)
 
     def render(*_):
@@ -361,6 +408,7 @@ def panel(window, row, label, button, fill):
                 continue
             if query in " ".join((name, value, item["host"], item["user"])).casefold():
                 card(name, item)
+        count.set_text(f"{len(cards.get_children())} / {len(profiles)}")
         if not cards.get_children():
             empty = row(12, True)
             empty.get_style_context().add_class("meters")

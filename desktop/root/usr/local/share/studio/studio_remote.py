@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 from studio_i18n import tr
-from studio_ssh import command, hostname, port_ok
+from studio_ssh import command, glass_window, hostname, port_ok
 
 
 def launch(args, tab=True):
@@ -120,7 +120,7 @@ class Session:
 def files(window, item, row, button, fill, label):
     from gi.repository import Gtk, GLib
     dialog = Gtk.Dialog(title="SFTP · " + item["host"], transient_for=window, modal=True)
-    dialog.set_name("studio")
+    glass_window(dialog)
     dialog.set_default_size(min(790, window.get_size()[0]), min(540, window.get_size()[1]))
     body = dialog.get_content_area()
     body.set_spacing(10)

@@ -42,4 +42,6 @@
 
 `git-center.png` 展示 v2.14.0 隔离 XFCE 会话中含一个暂存文件的临时仓库。
 
-`studio-ssh.png` 展示 v2.19.1 的 SSH 连接页，使用隔离测试账户和示例主机名。
+`studio-ssh.png` 展示 v2.20.0 的 SSH 连接页，使用隔离测试账户和示例主机名。
+
+`studio-ssh-terminal.png` 和 `studio-ssh-editor.png` 展示隔离 XFCE 会话在 42% 透明度下的实际合成画面，终端内容为本地演示数据。
