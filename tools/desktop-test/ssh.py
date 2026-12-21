@@ -184,3 +184,46 @@ with patch("studio_terminal.confirm", return_value=True):
 until(lambda: not Path(f"/proc/{pid}").exists())
 window.close_tab(None, second)
 print("PASS Studio VTE pseudo-terminal, tab reuse, new window, reconnect and disconnect")
+
+import studio_session_tools as tools
+shell = remote.launch(["/bin/sh"])
+window = shell.get_toplevel()
+tab = shell.get_parent()
+other = window.split_page(shell, ["/bin/sh"])
+assert len(tab.get_children()) == 2 and other.get_parent() == tab
+assert not shell.split.get_visible() and other.close.get_visible()
+assert not window.split_page(shell, ["/bin/sh"])
+assert not tools.valid("echo one\necho two") and not tools.valid("\x1b[31m")
+until(lambda: shell.ready and other.ready)
+shell.insert("touch ~/left-test")
+other.insert("touch ~/right-test")
+assert shell.history == ["touch ~/left-test"] and other.history == ["touch ~/right-test"]
+left, right = Path.home()/"left-test", Path.home()/"right-test"
+time.sleep(.1)
+assert not left.exists() and not right.exists()
+shell.term.feed_child(b"\n")
+until(left.exists)
+assert not right.exists()
+assert tools.toggle("pwd") == ["pwd"] and tools.favorites() == ["pwd"]
+assert tools.FAVORITES.stat().st_mode & 0o077 == 0
+assert tools.toggle("pwd") == []
+with patch("studio_terminal.confirm", return_value=True):
+    window.close_pane(shell)
+    assert other.running and other.split.get_visible()
+    other.term.feed_child(b"\n")
+    until(right.exists)
+    new = window.split_page(other, ["/bin/sh","-c","echo LOG_MARKER"], True)
+    assert tab.get_orientation() == Gtk.Orientation.VERTICAL
+    until(lambda: not new.running)
+    log = Path.home() / "export.txt"
+    tools.export(new.term, log)
+    assert "LOG_MARKER" in log.read_text() and log.stat().st_mode & 0o077 == 0
+    try:
+        tools.export(other.term, log)
+    except GLib.Error:
+        pass
+    else:
+        raise AssertionError("Existing log overwritten")
+    window.close_pane(new)
+    window.close_tab(None, tab)
+print("PASS SSH split isolation, close and re-split, explicit history, favorites and private log export")

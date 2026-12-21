@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.21.0 · 2026-12-20
+
+- Split an SSH tab horizontally or vertically across two sessions. Save favorite commands, revisit pane history and export scrollback on demand. Inserted commands require Enter.
+
 ## v2.20.2 · 2026-12-20
 
 - Removed the Monitor page, process rankings and Ctrl + 9. Dashboard resource cards remain available. Ctrl + 0 still opens SSH.
