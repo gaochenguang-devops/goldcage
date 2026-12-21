@@ -144,6 +144,8 @@ class Studio(Gtk.ApplicationWindow):
         self.language_button = button("中文" if self.language == "en" else "English", self.switch_language)
         toolbar.add(self.language_button)
         self.theme_switch = button("", self.toggle_theme, "mode-switch")
+        # Reserve the taller moon glyph so switching themes never moves the dashboard.
+        self.theme_switch.set_size_request(-1, 40)
         self.theme_switch.set_tooltip_text(tr("Toggle light and dark") + " · Ctrl + D")
         toolbar.add(self.theme_switch)
         version = self.releases[0][0].split()[0] if self.releases else ""

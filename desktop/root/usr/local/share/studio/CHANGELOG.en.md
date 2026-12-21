@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.20.1 · 2026-12-20
+
+- Restore the dawn illustration on the welcome card and keep the dashboard aligned when switching themes.
+
 ## v2.20.0 · 2026-12-20
 
 - SSH windows now follow Studio transparency and light or dark mode. Adjust glass from the server list, see the matching count and edit connections in a grouped form.

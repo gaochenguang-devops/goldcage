@@ -31,6 +31,14 @@ def tick():
 tick()
 assert window.is_composited() and window.get_visual().get_depth() == 32
 assert prefs.read(("xfwm4", "/general/scroll_workspaces", "bool")) == "false"
+def welcome_geometry():
+    hero = window.sections["welcome"]
+    return (hero.translate_coordinates(window, 0, 0), hero.get_allocated_width(),
+            hero.get_allocated_height(), window.clock.translate_coordinates(window, 0, 0),
+            window.date.translate_coordinates(window, 0, 0))
+
+
+night_geometry = welcome_geometry()
 reds = []
 for value in (0, 50, 100):
     window.glass.set_value(value)
@@ -70,6 +78,8 @@ print("PASS composited SSH window follows Studio glass and theme")
 window.toggle_theme()
 tick()
 assert window.light
+assert welcome_geometry() == night_geometry, (night_geometry, welcome_geometry())
+print("PASS welcome card and text stay aligned across themes")
 greens = []
 for value in (0, 50, 100):
     window.glass.set_value(value)

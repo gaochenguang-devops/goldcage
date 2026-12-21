@@ -37,7 +37,7 @@
 #studio .mint progress {background:#20977e;}
 #studio .lilac progress {background:#8967c4;}
 #studio scrollbar slider {background:#a6b9d0;}
-#studio .hero {background:linear-gradient(105deg,rgba(255,248,232,.87),rgba(255,241,218,.65) 37%,rgba(255,222,194,.18) 73%,rgba(235,244,255,.1));border-color:rgba(255,255,255,.63);}
+#studio .hero {background-color:#fff8e8;background-image:linear-gradient(to right,#fff8e8 0%,rgba(255,248,232,.96) 31%,rgba(255,241,218,.06) 76%),url("dawn.png");border-color:rgba(255,255,255,.63);}
 #studio .hero .clock {color:#172f50;}
 #studio .hero .date {color:#68441e;}
 #studio .toolbar {background:#fff;border-color:#dce5f1;}
