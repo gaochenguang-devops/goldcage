@@ -86,8 +86,8 @@ app = Gtk.Application(application_id="org.gc.TestSSH")
 app.register(None)
 ui["prefs"].save_language("zh")
 w = ui["Studio"](app)
-w.page(9)
-page = w.stack.get_child_by_name("9").get_children()
+w.page(8)
+page = w.stack.get_child_by_name("8").get_children()
 cards = page[-1]
 new = page[0].get_children()[-1]
 level = page[2].get_children()[-1]

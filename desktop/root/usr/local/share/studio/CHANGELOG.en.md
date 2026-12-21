@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.20.2 · 2026-12-20
+
+- Removed the Monitor page, process rankings and Ctrl + 9. Dashboard resource cards remain available. Ctrl + 0 still opens SSH.
+
 ## v2.20.1 · 2026-12-20
 
 - Restore the dawn illustration on the welcome card and keep the dashboard aligned when switching themes.

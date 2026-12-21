@@ -38,7 +38,7 @@ docker run --rm --network none --cpus 2 --memory 2g --pids-limit 512 \
     bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/settings.py
     TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/ai.py
     TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/toolchains.py
-    TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/monitor.py
+    TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/resources.py
     bash tools/desktop-test/isolate.sh bash tools/desktop-test/glass.sh
     bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/worktrees.py
     TEST_SIZE=800x600 bash tools/desktop-test/isolate.sh /usr/bin/python3 -B tools/desktop-test/studio3.py
