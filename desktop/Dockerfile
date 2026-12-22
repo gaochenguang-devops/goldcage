@@ -150,6 +150,11 @@ RUN --mount=type=cache,id=gc-sftp-lists-${TARGETARCH},target=/var/lib/apt/lists,
     DEBIAN_FRONTEND=noninteractive ssh_apt install -y --no-install-recommends python3-paramiko ssh-askpass-gnome gir1.2-vte-2.91; \
     rm /tmp/ssh.list
 
+# Some Webtop versions discard the URL and force Chromium for --launch WebBrowser.
+RUN if [ -x /usr/bin/exo-open-real ] && grep -Fq '/usr/share/applications/chromium.desktop' /usr/bin/exo-open; then \
+        ln -sf exo-open-real /usr/bin/exo-open; \
+    fi
+
 # Docker copies these permissions into new empty volumes. Never chown host bind mounts.
 RUN install -d -o 1000 -g 1000 -m 0755 /skills /workspace/Desktop /workspace/Downloads /workspace/code
 COPY root/ /

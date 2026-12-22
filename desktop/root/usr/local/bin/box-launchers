@@ -130,6 +130,8 @@ elif [[ ! -e "$APPS/codex.desktop" ]]; then
   install -m644 "$tmp/codex.desktop" "$APPS/codex.desktop"
 fi
 
+/usr/bin/python3 -I "$SHARE/default_browser.py" || echo "[launchers] Could not set the default browser" >&2
+
 BROWSER_BIN="/usr/bin/google-chrome-stable"
 [ -x "$BROWSER_BIN" ] || BROWSER_BIN="/usr/bin/chromium"
 cat > "$tmp/claude-duet.desktop" <<EOF

@@ -5,11 +5,17 @@ import sys
 sys.path.insert(0, "desktop/root/usr/local/share/studio")
 import studio_settings as s
 
+tab = (s.native.KEYS, "/commands/custom/<Primary>Tab", "string")
+reverse = (s.native.KEYS, "/commands/custom/<Primary><Shift>ISO_Left_Tab", "string")
+alt = (s.native.KEYS, "/xfwm4/custom/<Alt>Tab", "string")
+alt_before = s.read(alt)
 assert s.read(s.HOTKEY) is None
 baseline = {k: s.read(k) for k in [s.HOTKEY, s.ICONS, *s.settings("day")]}
 for a in ("setup", "setup", "day", "swift"):
     s.apply(a)
     assert s.read(s.HOTKEY) == s.STUDIO
+    assert s.read(tab).endswith(" alt+Tab") and s.read(reverse).endswith(" alt+shift+Tab")
+    assert s.read(alt) == alt_before
     for key, expected in s.settings("dusk" if a == "setup" else a).items():
         assert s.read(key) == expected, (key, s.read(key), expected)
     assert s.read(s.native.PANELS) == [1, 2]
@@ -44,9 +50,15 @@ assert not (s.native.PANEL_DIR / "launcher-207/gold-207.desktop").exists()
 s.apply("uninstall")
 for key, before in baseline.items():
     assert s.read(key) == before, (key, s.read(key), before)
+assert s.read(tab) is None and s.read(reverse) is None
+s.write(tab, "custom-command")
 s.write(s.HOTKEY, "other")
 s.apply("setup")
-assert s.read(s.HOTKEY) == "other"
+assert s.read(s.HOTKEY) == "other" and s.read(tab) == "custom-command"
+s.write(reverse, None)
+s.apply("setup")
+assert s.read(reverse) is None
+print("PASS Ctrl+Tab defaults, existing bindings and user overrides")
 s.write((s.PANEL, "/panels/panel-1/size", "uint"), "41")
 s.apply("restore")
 assert s.read((s.PANEL, "/panels/panel-1/size", "uint")) == "41"

@@ -74,6 +74,10 @@ Claude Desktop 与 Claude Code CLI 各自显示版本。桌面图标可能只是
 
 ## 桌面设置
 
+- **切换应用窗口**　在 Linux 会话中按 `Ctrl + Tab` 或 `Alt + Tab`，按 `Ctrl + Shift + Tab` 或 `Alt + Shift + Tab` 反向切换。此时应用无法用同一个组合键切换内部标签。若希望恢复应用自己的行为，请在 XFCE「键盘 → 应用程序快捷键」移除对应的 Ctrl 组合键。首次升级会保留已绑定到其他动作的组合键。
+- **浏览器访问桌面**　如果 Windows Chrome 在切换自身标签页，点进远程桌面后按 `Ctrl + Shift + X` 进入 Selkies 游戏模式，允许键盘锁定。外层浏览器必须先把按键交给 Linux。
+- **默认浏览器**　新配置和首次升级会将 XFCE 浏览器入口、HTTP、HTTPS、HTML 和 XHTML 关联至 Google Chrome，缺少 Chrome 时回退至 Chromium。通过项目启动器传递原网址和容器启动参数。之后可在 XFCE 首选应用中更改，日常重启不会重置选择。
+
 从 v2.5.1 起，Studio 启用 XFWM 合成并禁用桌面滚轮切换工作区。仍可点击顶栏工作区缩略图切换。无 RGBA 或合成支持时窗口使用实色背景。点击右上角的模式按钮，或在工作台内按 `Ctrl + D` 切换白天与夜晚。也可用 `Ctrl + K` 搜索「Light」「Dark」或「Compact」。如果浏览器截获快捷键，请用按钮。设置即时生效，重开工作台保留选择。
 
 | 外观 | 工作台 | XFCE 顶栏 |

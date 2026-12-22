@@ -18,6 +18,14 @@ sleep .7
 box-wallpaper
 "$B/box-launchers"
 "$B/box-launchers"
+browser=google-chrome.desktop
+command -v google-chrome-stable >/dev/null || browser=chromium.desktop
+test "$(XDG_CURRENT_DESKTOP=XFCE xdg-settings get default-web-browser)" = "$browser"
+for type in text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https; do
+  test "$(XDG_CURRENT_DESKTOP=XFCE xdg-mime query default "$type")" = "$browser"
+done
+grep -Fq "gio launch" "$HOME/.local/share/xfce4/helpers/$browser"
+echo "PASS XFCE browser and web link defaults"
 test -x "$HOME/Desktop/goldcage-studio.desktop"
 test -x "$HOME/Desktop/codex.desktop"
 desktop-file-validate "$HOME/Desktop/codex.desktop"

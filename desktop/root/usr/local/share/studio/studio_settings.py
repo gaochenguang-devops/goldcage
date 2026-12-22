@@ -141,6 +141,10 @@ def apply(action):
         keys = data["keys"]
         changes, files = {}, {}
         if action == "setup":
+            migrate_tabs = not data.get("window_switching")
+            if migrate_tabs:
+                changes.update(native.window_switching(read))
+                data["window_switching"] = 1
             # Upgrade existing Studio profiles once, respecting later manual changes.
             if data.get("mode") and not data.get("desktop_behavior"):
                 for key, value in DESKTOP_BEHAVIOR.items():
@@ -154,7 +158,7 @@ def apply(action):
                 if record.get("after") == "true" and read(key) == "true":
                     changes[key] = value
             if data.get("native_version") == 2:
-                if not changes:
+                if not changes and not migrate_tabs:
                     return
                 action = "migrate"
         if action == "setup" and data.get("native_version") == 1:
@@ -223,6 +227,7 @@ def apply(action):
             if action == "uninstall":
                 data.pop("installed", None)
                 data.pop("native_version", None)
+                data.pop("window_switching", None)
         else:
             raise ValueError(action)
 

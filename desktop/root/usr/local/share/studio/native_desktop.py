@@ -58,6 +58,32 @@ def appearance(mode, read):
     return values
 
 
+def window_switching(read):
+    # XFWM only grabs one accelerator per action. Keep Alt+Tab native and
+    # dispatch its aliases via xfsettingsd after the shortcut grab releases.
+    changes = {}
+    for keys, action, chord in (
+        (("<Primary>Tab", "<Control>Tab"), "cycle_windows_key", "alt+Tab"),
+        (("<Primary><Shift>ISO_Left_Tab", "<Primary><Shift>Tab", "<Shift><Primary>Tab",
+          "<Control><Shift>Tab", "<Shift><Control>Tab", "<Primary>ISO_Left_Tab"),
+         "cycle_reverse_windows_key", "alt+shift+Tab"),
+    ):
+        existing = {}
+        for group in ("commands", "xfwm4"):
+            for key in keys:
+                prop = (KEYS, f"/{group}/custom/{key}", "string")
+                value = read(prop)
+                if value is not None:
+                    existing[prop] = value
+        if any(not prop[1].startswith("/xfwm4/") or value != action
+               for prop, value in existing.items()):
+            continue
+        changes.update(dict.fromkeys(existing))
+        changes[(KEYS, "/commands/custom/" + keys[0], "string")] = (
+            "/usr/bin/xdotool sleep 0.08 key --clearmodifiers " + chord)
+    return changes
+
+
 def shortcuts(read):
     changes = {}
     for (group, key), cmd in BINDINGS.items():

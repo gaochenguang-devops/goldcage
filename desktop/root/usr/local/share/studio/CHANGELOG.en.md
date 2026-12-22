@@ -1,5 +1,9 @@
 # Release notes
 
+## v2.22.0 · 2026-12-22
+
+- Use Ctrl + Tab and Ctrl + Shift + Tab to cycle windows alongside Alt + Tab. Default to Google Chrome for web links and HTML files, falling back to Chromium when needed.
+
 ## v2.21.0 · 2026-12-20
 
 - Split an SSH tab horizontally or vertically across two sessions. Save favorite commands, revisit pane history and export scrollback on demand. Inserted commands require Enter.
